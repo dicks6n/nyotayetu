@@ -98,7 +98,7 @@ DEFAULT_COUNTRY = os.environ.get("DEFAULT_COUNTRY", "KE")     # for visitors who
 
 # When True, payments are simulated: deposits are credited and withdrawals paid instantly.
 # Configure M-PESA / AIRTEL (below) and set DEMO_PAYMENTS=0 in the environment to take real money.
-DEMO_PAYMENTS = os.environ.get("DEMO_PAYMENTS", "1") == "1"
+DEMO_PAYMENTS = os.environ.get("DEMO_PAYMENTS", "0") == "1"      # 1 = fake instant payments (local testing only)
 
 MIN_DEPOSIT = 5
 MAX_DEPOSIT = 50000

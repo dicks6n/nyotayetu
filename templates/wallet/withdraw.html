@@ -24,6 +24,7 @@
         <p class="page-sub" style="text-align:center">Available: <b class="text-gold">{{ CURRENCY }} {{ balance|floatformat:2 }}</b></p>
         <form method="post">{% csrf_token %}
             {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+            {% if not open %}<div class="form-error">Withdrawals in {{ C.name }} open very soon — please check back shortly.</div>{% endif %}
             {% include 'wallet/_methods.html' with direction="withdrawal" %}
             {% include '_field.html' with field=form.phone %}
             {% include '_field.html' with field=form.amount %}

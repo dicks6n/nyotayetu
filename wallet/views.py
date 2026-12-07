@@ -47,7 +47,8 @@ def deposit(request):
                 return redirect("wallet:payment", ref=mp.reference)
     return render(request, "wallet/deposit.html", {
         "form": form, "quick_amounts": [c.money(x).normalize() for x in (20, 50, 100, 200, 500, 1000)],
-        "tax_rate": c.deposit_tax, "authority": c.tax_authority, "methods": c.methods})
+        "tax_rate": c.deposit_tax, "authority": c.tax_authority, "methods": form.methods,
+        "open": any(getattr(m, form.direction + "s") for m in form.methods)})
 
 
 @login_required
@@ -72,7 +73,8 @@ def withdraw(request):
                 request, f"Withdrawal of {c.fmt(mp.amount)} {text}.")
             return redirect("wallet:transactions")
     return render(request, "wallet/withdraw.html", {
-        "form": form, "tax_rate": c.withdrawal_tax, "authority": c.tax_authority, "methods": c.methods})
+        "form": form, "tax_rate": c.withdrawal_tax, "authority": c.tax_authority, "methods": form.methods,
+        "open": any(getattr(m, form.direction + "s") for m in form.methods)})
 
 
 @login_required

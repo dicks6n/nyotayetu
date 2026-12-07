@@ -17,7 +17,9 @@ class MobileMoneyForm(forms.Form):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.country = countries.for_user(user)
-        usable = [m for m in self.country.methods if getattr(m, self.direction + "s")]
+        from .payments import methods
+        self.methods = methods(self.country)
+        usable = [m for m in self.methods if getattr(m, self.direction + "s")]
         self.fields["method"].choices = [(m.key, m.name) for m in usable]
         if usable:
             self.fields["method"].initial = usable[0].key
@@ -34,7 +36,7 @@ class MobileMoneyForm(forms.Form):
 
     def clean(self):
         data = super().clean()
-        method = self.country.method(data.get("method") or "")
+        method = next((m for m in self.methods if m.key == data.get("method")), None)
         if data.get("phone") and method:
             try:
                 number = self.country.normalize(data["phone"])

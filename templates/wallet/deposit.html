@@ -25,6 +25,7 @@
         <p class="page-sub" style="text-align:center">Pay the exact amount from your phone — you'll get a PIN prompt.</p>
         <form method="post">{% csrf_token %}
             {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+            {% if not open %}<div class="form-error">Deposits in {{ C.name }} open very soon — please check back shortly.</div>{% endif %}
             {% include 'wallet/_methods.html' with direction="deposit" %}
             {% include '_field.html' with field=form.phone %}
             {% include '_field.html' with field=form.amount %}

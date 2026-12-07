@@ -31,6 +31,7 @@ class Transaction(models.Model):
         BONUS = "bonus", "Bonus"
         CASHBACK = "cashback", "Cashback"
         EXCISE_DUTY = "excise_duty", "Deposit tax"
+        ADJUSTMENT = "adjustment", "Balance adjustment"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

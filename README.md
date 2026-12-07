@@ -30,7 +30,13 @@ python manage.py seed_matches                          # demo fixtures for every
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000, create an account (choose your country and enter your mobile number), deposit (demo mode credits instantly) and fly.
+Open http://127.0.0.1:8000, create an account (choose your country and enter your mobile number), and fly.
+
+**Payments are live by default.** For local testing without real money, run with `DEMO_PAYMENTS=1`
+(e.g. `DEMO_PAYMENTS=1 python manage.py runserver`) so deposits are credited instantly. In live mode a payment
+network only takes deposits once its API keys are set; until then the deposit page says deposits open soon.
+Switching a demo site to live? Run `python manage.py clear_demo_money` (dry run), then `--apply`, so play money
+can't be withdrawn as real money.
 
 Keep matches moving even when nobody is browsing (live clocks, virtual league, settlement):
 
