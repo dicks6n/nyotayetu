@@ -20,26 +20,26 @@
 {% block content %}
 <div class="form-wrap">
     <div class="card card-pad pay-card">
-        <div class="airtel-badge"><span class="airtel-mark">airtel</span><b>money</b></div>
+        <div class="pay-flag">{{ C.flag }} {{ C.name }} · {{ C.currency }}</div>
         <h1 class="page-title" style="text-align:center">Deposit</h1>
-        <p class="page-sub" style="text-align:center">Top up from your Airtel Money wallet — you'll get a PIN prompt on your phone.</p>
+        <p class="page-sub" style="text-align:center">Pay the exact amount from your phone — you'll get a PIN prompt.</p>
         <form method="post">{% csrf_token %}
             {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+            {% include 'wallet/_methods.html' with direction="deposit" %}
             {% include '_field.html' with field=form.phone %}
             {% include '_field.html' with field=form.amount %}
-            <div class="chips">{% for a in quick_amounts %}<button type="button" class="chip" data-quick="{{ a }}">K{{ a }}</button>{% endfor %}</div>
+            <div class="chips">{% for a in quick_amounts %}<button type="button" class="chip" data-quick="{{ a }}">{{ C.symbol }} {{ a }}</button>{% endfor %}</div>
             {% if tax_rate %}
             <div class="card card-pad tax-box" id="taxBox" data-rate="{{ tax_rate }}">
-                <div class="slip-row"><span>You pay (Airtel Money)</span><b id="tGross">0.00</b></div>
+                <div class="slip-row"><span>You pay</span><b id="tGross">0.00</b></div>
                 <div class="slip-row"><span>Tax {{ tax_rate }}% ({{ authority }})</span><b class="text-red" id="tTax">-0.00</b></div>
                 <div class="slip-row win"><span>Added to your wallet</span><b id="tNet">0.00</b></div>
             </div>
             {% endif %}
             <input type="hidden" name="next" value="{{ request.GET.next }}">
-            <button class="btn btn-gold btn-block" style="padding:14px">Deposit with Airtel Money</button>
+            <button class="btn btn-gold btn-block" style="padding:14px">Deposit now</button>
         </form>
-        <p class="form-foot" style="font-size:12px">Airtel Money numbers only (097, 077, 057). Min {{ CURRENCY }} {{ MIN_DEPOSIT }}.
-            {% if DEMO_PAYMENTS %}<b>Demo mode:</b> deposits are credited instantly without a real payment.{% endif %}</p>
+        <p class="form-foot" style="font-size:12px">Min {{ CURRENCY }} {{ MIN_DEPOSIT }}. {% if DEMO_PAYMENTS %}<b>Demo mode:</b> deposits are credited instantly without a real payment.{% endif %}</p>
     </div>
 </div>
 {% endblock %}

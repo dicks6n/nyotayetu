@@ -1,39 +1,64 @@
 from django import forms
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 
-from core import phones
+from core import countries
 
 
-class AirtelNumberField(forms.CharField):
-    """An Airtel Zambia number (097 / 077 / 057), returned normalised as 260XXXXXXXXX."""
+class MobileMoneyForm(forms.Form):
+    """Deposit / withdrawal form for the player's own country: amount limits in their currency, and the
+    phone number must be on the payment network they choose."""
+    method = forms.ChoiceField(widget=forms.RadioSelect)
+    phone = forms.CharField(label="Mobile money number",
+                            widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "tel"}))
+    amount = forms.DecimalField(decimal_places=2, widget=forms.NumberInput(attrs={"placeholder": "Amount", "step": "1"}))
+    direction = "deposit"
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.country = countries.for_user(user)
+        usable = [m for m in self.country.methods if getattr(m, self.direction + "s")]
+        self.fields["method"].choices = [(m.key, m.name) for m in usable]
+        if usable:
+            self.fields["method"].initial = usable[0].key
+        lo, hi = self.limits()
+        self.fields["amount"].validators += [MinValueValidator(lo), MaxValueValidator(hi)]
+        self.fields["amount"].widget.attrs.update(min=f"{lo:f}", max=f"{hi:f}")
+        self.fields["phone"].widget.attrs["placeholder"] = {"KE": "0712 345 678", "TZ": "0754 123 456",
+                                                             "ZM": "0977 123 456"}[self.country.code]
+
+    def limits(self):
+        if self.direction == "deposit":
+            return self.country.money(settings.MIN_DEPOSIT), self.country.money(settings.MAX_DEPOSIT)
+        return self.country.money(settings.MIN_WITHDRAWAL), self.country.money(settings.MAX_WITHDRAWAL)
+
+    def clean(self):
+        data = super().clean()
+        method = self.country.method(data.get("method") or "")
+        if data.get("phone") and method:
+            try:
+                number = self.country.normalize(data["phone"])
+            except ValueError as exc:
+                self.add_error("phone", str(exc))
+            else:
+                if not method.accepts(number):
+                    self.add_error("phone", f"That number isn't on {method.name}.")
+                data["phone"] = number
+        return data
+
+
+class DepositForm(MobileMoneyForm):
+    direction = "deposit"
+
+
+class WithdrawForm(MobileMoneyForm):
+    direction = "withdrawal"
+
+
+class PhoneField(forms.CharField):
+    """A mobile number for whichever country the form has chosen (normalised in the form's clean())."""
     def __init__(self, **kwargs):
-        kwargs.setdefault("widget", forms.TextInput(attrs={"placeholder": "097 123 4567", "inputmode": "tel",
+        kwargs.setdefault("widget", forms.TextInput(attrs={"placeholder": "Mobile number", "inputmode": "tel",
                                                            "autocomplete": "tel"}))
-        kwargs.setdefault("label", "Airtel Money number")
+        kwargs.setdefault("label", "Mobile number")
         super().__init__(**kwargs)
-
-    def clean(self, value):
-        value = super().clean(value)
-        try:
-            number = phones.normalize(value)
-        except ValueError as exc:
-            raise forms.ValidationError(str(exc))
-        if not phones.is_airtel(number):
-            raise forms.ValidationError("Only Airtel Money numbers are supported (097, 077 or 057).")
-        return number
-
-
-class DepositForm(forms.Form):
-    phone = AirtelNumberField()
-    amount = forms.DecimalField(
-        min_value=settings.MIN_DEPOSIT, max_value=settings.MAX_DEPOSIT, decimal_places=2,
-        widget=forms.NumberInput(attrs={"placeholder": "Amount", "step": "1"}),
-    )
-
-
-class WithdrawForm(forms.Form):
-    phone = AirtelNumberField()
-    amount = forms.DecimalField(
-        min_value=settings.MIN_WITHDRAWAL, max_value=settings.MAX_WITHDRAWAL, decimal_places=2,
-        widget=forms.NumberInput(attrs={"placeholder": "Amount", "step": "1"}),
-    )

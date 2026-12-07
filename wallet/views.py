@@ -9,60 +9,78 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from core import phones
+from core import countries
 
-from . import payments, services
+from . import mpesa, payments, services
 from .forms import DepositForm, WithdrawForm
 from .models import MobilePayment, Transaction
 
 
 def _initial_phone(user):
     number = getattr(getattr(user, "profile", None), "phone", "")
-    return phones.pretty(number) if phones.is_airtel(number) else ""
+    c = countries.for_user(user)
+    return payments.pretty(c.code, number) if number.startswith(c.dial) else ""
+
+
+def _method_name(mp):
+    m = countries.get(mp.country).method(mp.method)
+    return m.name if m else "mobile money"
 
 
 @login_required
 def deposit(request):
-    form = DepositForm(request.POST or None, initial={"phone": _initial_phone(request.user)})
+    c = countries.for_user(request.user)
+    form = DepositForm(request.POST or None, user=request.user, initial={"phone": _initial_phone(request.user)})
     if request.method == "POST" and form.is_valid():
-        mp = payments.start_deposit(request.user, form.cleaned_data["phone"], form.cleaned_data["amount"])
-        if mp.status == MobilePayment.Status.SUCCESS:
-            messages.success(request, f"Deposit of {settings.CURRENCY} {mp.amount:,.2f} received from Airtel Money.")
-            return redirect(request.POST.get("next") or "core:home")
-        if mp.status == MobilePayment.Status.FAILED:
-            form.add_error(None, "Airtel Money couldn't start the payment. Please try again in a moment.")
+        try:
+            mp = payments.start_deposit(request.user, form.cleaned_data["phone"], form.cleaned_data["amount"],
+                                        form.cleaned_data["method"])
+        except (payments.PaymentError, ValueError) as exc:
+            form.add_error(None, str(exc))
         else:
-            return redirect("wallet:payment", ref=mp.reference)
+            if mp.status == MobilePayment.Status.SUCCESS:
+                messages.success(request, f"Deposit of {c.fmt(mp.amount)} received via {_method_name(mp)}.")
+                return redirect(request.POST.get("next") or "core:home")
+            if mp.status == MobilePayment.Status.FAILED:
+                form.add_error(None, f"{_method_name(mp)} couldn't start the payment. Please try again in a moment.")
+            else:
+                return redirect("wallet:payment", ref=mp.reference)
     return render(request, "wallet/deposit.html", {
-        "form": form, "quick_amounts": [20, 50, 100, 200, 500, 1000],
-        "tax_rate": settings.TAX["DEPOSIT_TAX_PERCENT"], "authority": settings.TAX["AUTHORITY"]})
+        "form": form, "quick_amounts": [c.money(x).normalize() for x in (20, 50, 100, 200, 500, 1000)],
+        "tax_rate": c.deposit_tax, "authority": c.tax_authority, "methods": c.methods})
 
 
 @login_required
 def withdraw(request):
-    form = WithdrawForm(request.POST or None, initial={"phone": _initial_phone(request.user)})
+    c = countries.for_user(request.user)
+    form = WithdrawForm(request.POST or None, user=request.user, initial={"phone": _initial_phone(request.user)})
     if request.method == "POST" and form.is_valid():
         try:
-            mp = payments.start_withdrawal(request.user, form.cleaned_data["phone"], form.cleaned_data["amount"])
+            mp = payments.start_withdrawal(request.user, form.cleaned_data["phone"], form.cleaned_data["amount"],
+                                           form.cleaned_data["method"])
         except services.InsufficientFunds:
             form.add_error("amount", "You don't have enough balance for this withdrawal.")
+        except (payments.PaymentError, ValueError) as exc:
+            form.add_error(None, str(exc))
         else:
-            text = {MobilePayment.Status.SUCCESS: "sent to your Airtel Money",
-                    MobilePayment.Status.APPROVAL: "requested — large withdrawals are checked by our team first",
-                    MobilePayment.Status.PENDING: "on its way to your Airtel Money",
+            name = _method_name(mp)
+            text = {MobilePayment.Status.SUCCESS: f"sent to your {name}",
+                    MobilePayment.Status.APPROVAL: f"requested — our team sends it to your {name} shortly",
+                    MobilePayment.Status.PENDING: f"on its way to your {name}",
                     MobilePayment.Status.FAILED: "could not be paid — the money is back in your wallet"}[mp.status]
             (messages.error if mp.status == MobilePayment.Status.FAILED else messages.success)(
-                request, f"Withdrawal of {settings.CURRENCY} {mp.amount:,.2f} {text}.")
+                request, f"Withdrawal of {c.fmt(mp.amount)} {text}.")
             return redirect("wallet:transactions")
     return render(request, "wallet/withdraw.html", {
-        "form": form, "tax_rate": settings.TAX["WITHDRAWAL_TAX_PERCENT"], "authority": settings.TAX["AUTHORITY"]})
+        "form": form, "tax_rate": c.withdrawal_tax, "authority": c.tax_authority, "methods": c.methods})
 
 
 @login_required
 def payment(request, ref):
     """'Approve on your phone' page; it polls payment_status until Airtel answers."""
     mp = get_object_or_404(MobilePayment, reference=ref, user=request.user)
-    return render(request, "wallet/payment.html", {"mp": mp, "number": phones.pretty(mp.msisdn)})
+    return render(request, "wallet/payment.html", {"mp": mp, "number": payments.pretty(mp.country, mp.msisdn),
+                                                   "method": _method_name(mp)})
 
 
 @login_required
@@ -85,6 +103,21 @@ def airtel_callback(request):
     if mp:
         payments.refresh(mp)
     return JsonResponse({"status": "received"})
+
+
+@csrf_exempt
+@require_POST
+def mpesa_callback(request):
+    """Safaricom's STK result. Refused unless it carries our secret token, so nobody can fake a 'paid' message."""
+    token = mpesa.cfg()["CALLBACK_TOKEN"]
+    if not token or request.GET.get("t") != token:
+        return JsonResponse({"ResultCode": 1, "ResultDesc": "Rejected"}, status=403)
+    try:
+        payload = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"ResultCode": 1, "ResultDesc": "Bad request"}, status=400)
+    payments.mpesa_callback(payload)
+    return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 
 
 @login_required

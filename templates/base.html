@@ -178,7 +178,7 @@
     </footer>
 </div>
 
-<script>window.LUMA = { currency: "{{ CURRENCY }}", loggedIn: {{ user.is_authenticated|yesno:"true,false" }}, loginUrl: "{% url 'accounts:login' %}" };</script>
+<script>window.LUMA = { currency: "{{ CURRENCY }}", scale: {{ SCALE }}, country: "{{ C.code }}", loggedIn: {{ user.is_authenticated|yesno:"true,false" }}, loginUrl: "{% url 'accounts:login' %}" };</script>
 <script src="{% asset 'js/app.js' %}"></script>
 <script src="{% asset 'js/bg.js' %}"></script>
 {% block extra_js %}{% endblock %}

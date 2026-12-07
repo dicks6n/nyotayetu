@@ -1,4 +1,4 @@
-"""Django settings for the Nyenyezi Bet project."""
+"""Django settings for the Nyota Yetu project."""
 import os
 from pathlib import Path
 
@@ -73,7 +73,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "Africa/Lusaka"
+TIME_ZONE = "Africa/Nairobi"     # East Africa Time (Kenya & Tanzania; Zambia is one hour behind)
 USE_I18N = True
 USE_TZ = True
 
@@ -90,12 +90,14 @@ LOGOUT_REDIRECT_URL = "core:home"
 # ---------------------------------------------------------------------------
 # Site / betting configuration
 # ---------------------------------------------------------------------------
-SITE_NAME = "Nyenyezi Bet"
-COUNTRY = "Zambia"
-CURRENCY = "ZMW"             # Zambian kwacha (ISO code — also what Airtel Money expects)
+SITE_NAME = "Nyota Yetu"
 
-# When True, Airtel Money is simulated: deposits are credited and withdrawals paid instantly.
-# Set AIRTEL_* credentials (below) and DEMO_PAYMENTS=0 in the environment to take real money.
+# Markets: Kenya, Tanzania and Zambia (see core/countries.py). Every money limit below is in BASE UNITS:
+# a country multiplies it by its scale (Zambia ×1 kwacha, Kenya ×20 shillings, Tanzania ×100 shillings).
+DEFAULT_COUNTRY = os.environ.get("DEFAULT_COUNTRY", "KE")     # for visitors who haven't picked one
+
+# When True, payments are simulated: deposits are credited and withdrawals paid instantly.
+# Configure M-PESA / AIRTEL (below) and set DEMO_PAYMENTS=0 in the environment to take real money.
 DEMO_PAYMENTS = os.environ.get("DEMO_PAYMENTS", "1") == "1"
 
 MIN_DEPOSIT = 5
@@ -103,29 +105,32 @@ MAX_DEPOSIT = 50000
 MIN_WITHDRAWAL = 10
 MAX_WITHDRAWAL = 25000
 
-# ---------------------------------------------------------------------------
-# Tax & regulatory settings. Zambian gaming taxes are set by ZRA and your licensing authority and
-# change with each budget — enter the current rates here before launch. Taxes collected are owed to
-# the authority; they are NOT house revenue. 0 = no tax deducted.
-# ---------------------------------------------------------------------------
-TAX = {
-    "AUTHORITY": "ZRA",
-    "DEPOSIT_TAX_PERCENT": float(os.environ.get("DEPOSIT_TAX_PERCENT", "0")),        # deducted from each deposit
-    "WITHDRAWAL_TAX_PERCENT": float(os.environ.get("WITHDRAWAL_TAX_PERCENT", "0")),  # withheld from each payout
-    "MIN_STAKE": 1,                   # no bet below K1 on any product
+# M-Pesa Kenya (Safaricom Daraja). Deposits use STK push: the player gets a PIN prompt for the exact amount.
+#   Paybill: SHORTCODE = PARTY_B = the paybill,       TRANSACTION_TYPE = CustomerPayBillOnline
+#   Till:    SHORTCODE = the store / head-office no.,  PARTY_B = the till number, TRANSACTION_TYPE = CustomerBuyGoodsOnline
+# Keys come from your Daraja app; never commit them.
+MPESA = {
+    "ENVIRONMENT": os.environ.get("MPESA_ENVIRONMENT", "sandbox"),       # sandbox | production
+    "CONSUMER_KEY": os.environ.get("MPESA_CONSUMER_KEY", ""),
+    "CONSUMER_SECRET": os.environ.get("MPESA_CONSUMER_SECRET", ""),
+    "SHORTCODE": os.environ.get("MPESA_SHORTCODE", "174379"),           # 174379 = Safaricom's public sandbox paybill
+    "PARTY_B": os.environ.get("MPESA_PARTY_B", ""),                     # defaults to SHORTCODE
+    "PASSKEY": os.environ.get("MPESA_PASSKEY", ""),
+    "TRANSACTION_TYPE": os.environ.get("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline"),
+    "CALLBACK_URL": os.environ.get("MPESA_CALLBACK_URL", ""),           # https://<your-domain>/wallet/mpesa/callback/
+    "CALLBACK_TOKEN": os.environ.get("MPESA_CALLBACK_TOKEN", ""),       # long random string; fake callbacks are refused
 }
 
-# Airtel Money (Airtel Africa Open API) — the only deposit & withdrawal method.
-# Get credentials from https://developers.airtel.africa (sandbox first, then production).
+# Airtel Money (Airtel Africa Open API), one app per country. Zambia also reads the older AIRTEL_* names.
 AIRTEL = {
     "ENV": os.environ.get("AIRTEL_ENV", "sandbox"),             # "sandbox" or "production"
-    "CLIENT_ID": os.environ.get("AIRTEL_CLIENT_ID", ""),
-    "CLIENT_SECRET": os.environ.get("AIRTEL_CLIENT_SECRET", ""),
-    # Your disbursement PIN, already RSA-encrypted with Airtel's public key from the portal (base64).
-    "DISBURSEMENT_PIN": os.environ.get("AIRTEL_DISBURSEMENT_PIN", ""),
-    "COUNTRY": "ZM",
-    "CURRENCY": "ZMW",
-    # Withdrawals up to this amount are paid automatically; bigger ones wait for staff approval in the admin.
+    "ZM": {"CLIENT_ID": os.environ.get("AIRTEL_ZM_CLIENT_ID", os.environ.get("AIRTEL_CLIENT_ID", "")),
+           "CLIENT_SECRET": os.environ.get("AIRTEL_ZM_CLIENT_SECRET", os.environ.get("AIRTEL_CLIENT_SECRET", "")),
+           "DISBURSEMENT_PIN": os.environ.get("AIRTEL_ZM_DISBURSEMENT_PIN", os.environ.get("AIRTEL_DISBURSEMENT_PIN", ""))},
+    "TZ": {"CLIENT_ID": os.environ.get("AIRTEL_TZ_CLIENT_ID", ""),
+           "CLIENT_SECRET": os.environ.get("AIRTEL_TZ_CLIENT_SECRET", ""),
+           "DISBURSEMENT_PIN": os.environ.get("AIRTEL_TZ_DISBURSEMENT_PIN", "")},
+    # Withdrawals up to this many BASE UNITS are paid automatically; bigger ones wait for staff approval.
     "AUTO_WITHDRAW_LIMIT": float(os.environ.get("AIRTEL_AUTO_WITHDRAW_LIMIT", "2000")),
 }
 REFERRAL_BONUS = 10          # credited to referrer when a referred user makes a first deposit

@@ -10,4 +10,5 @@ urlpatterns = [
     path("airtel/<str:ref>/", views.payment, name="payment"),
     path("airtel/<str:ref>/status/", views.payment_status, name="payment_status"),
     path("airtel-callback/", views.airtel_callback, name="airtel_callback"),
+    path("mpesa/callback/", views.mpesa_callback, name="mpesa_callback"),
 ]

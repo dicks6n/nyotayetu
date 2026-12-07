@@ -3,6 +3,8 @@ from datetime import datetime, time, timedelta
 from django.conf import settings
 from django.utils import timezone
 
+from . import countries
+
 
 QUICK = ["safari-riches", "mines", "tower", "limbo", "plinko", "chicken-cross", "roulette", "blackjack", "keno", "lucky-scratch"]
 
@@ -20,16 +22,20 @@ def _live_count():
 
 
 def site(request):
+    c = countries.for_request(request)
     now = timezone.localtime()
     next_monday = datetime.combine((now + timedelta(days=7 - now.weekday())).date(), time.min,
                                    tzinfo=now.tzinfo)
     ctx = {
         "SITE_NAME": settings.SITE_NAME,
-        "CURRENCY": settings.CURRENCY,
-        "COUNTRY": settings.COUNTRY,
+        "C": c,                                   # the visitor's country (currency, scale, payment methods)
+        "CURRENCY": c.currency,
+        "SCALE": c.scale,
+        "COUNTRY": c.name,
+        "COUNTRIES": list(countries.COUNTRIES.values()),
         "DEMO_PAYMENTS": settings.DEMO_PAYMENTS,
-        "MIN_DEPOSIT": settings.MIN_DEPOSIT, "MIN_WITHDRAWAL": settings.MIN_WITHDRAWAL,
-        "MAX_WITHDRAWAL": settings.MAX_WITHDRAWAL,
+        "MIN_DEPOSIT": c.money(settings.MIN_DEPOSIT).normalize(), "MIN_WITHDRAWAL": c.money(settings.MIN_WITHDRAWAL).normalize(),
+        "MAX_WITHDRAWAL": c.money(settings.MAX_WITHDRAWAL).normalize(),
         "CASHBACK_PERCENT": settings.CASHBACK_PERCENT,
         "cashback_at": int(next_monday.timestamp() * 1000),
         "balance": None,

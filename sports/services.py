@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from core import countries
 from wallet import services as wallet
 from wallet.models import Transaction
 
@@ -77,8 +78,8 @@ def place_bet(user, stake, picks, accept_odds_changes=False) -> SportsBet:
     if changed:
         raise OddsChanged(changed)
     total = total.quantize(Decimal("0.01"))
-    potential = min(wallet.money(stake * total), Decimal(CFG["MAX_PAYOUT"]))
-    _check_liability([m for m, *_ in lines], potential)
+    potential = min(wallet.money(stake * total), wallet.cap(user, CFG["MAX_PAYOUT"]))
+    _check_liability([m for m, *_ in lines], potential / countries.for_user(user).scale)
 
     with transaction.atomic():
         try:
@@ -94,9 +95,11 @@ def place_bet(user, stake, picks, accept_odds_changes=False) -> SportsBet:
 
 
 def match_liability(match) -> Decimal:
-    """Most the house could pay out on open slips that include this match."""
-    return (SportsBet.objects.filter(status=SportsBet.Status.OPEN, selections__match=match)
-            .distinct().aggregate(v=Sum("potential_win"))["v"] or Decimal(0))
+    """Most the house could pay out on open slips that include this match, in BASE UNITS (each slip is converted
+    from its player's currency, so Kenyan, Tanzanian and Zambian slips add up correctly)."""
+    rows = (SportsBet.objects.filter(status=SportsBet.Status.OPEN, selections__match=match).distinct()
+            .values("user__profile__country").annotate(v=Sum("potential_win")))
+    return sum((r["v"] / countries.get(r["user__profile__country"]).scale for r in rows), Decimal(0))
 
 
 def _check_liability(matches, potential):
@@ -124,7 +127,7 @@ def _settle_slip(bet: SportsBet):
     odds = Decimal("1")
     for o in live:
         odds *= o
-    payout = min(wallet.money(bet.stake * odds), Decimal(CFG["MAX_PAYOUT"]))
+    payout = min(wallet.money(bet.stake * odds), wallet.cap(bet.user, CFG["MAX_PAYOUT"]))
     bet.status, bet.payout, bet.settled_at = SportsBet.Status.WON, payout, now
     bet.save(update_fields=["status", "payout", "settled_at"])
     wallet.credit(bet.user, payout, Transaction.Kind.SPORTS_WIN, reference=bet.code)

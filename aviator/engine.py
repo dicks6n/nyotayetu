@@ -107,7 +107,7 @@ def current_round() -> GameRound:
 
 def _win(bet, multiplier) -> bool:
     """Atomically mark an active bet as won and pay it. Returns False if already settled."""
-    payout = min(wallet.money(bet.amount * multiplier), Decimal(CFG["MAX_WIN"]))
+    payout = min(wallet.money(bet.amount * multiplier), wallet.cap(bet.user, CFG["MAX_WIN"]))
     with transaction.atomic():
         updated = AviatorBet.objects.filter(pk=bet.pk, status=AviatorBet.Status.ACTIVE).update(
             status=AviatorBet.Status.WON, cashed_out_at=multiplier, payout=payout,

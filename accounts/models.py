@@ -4,6 +4,8 @@ import string
 from django.conf import settings
 from django.db import models
 
+from core import countries
+
 
 def generate_referral_code():
     alphabet = string.ascii_uppercase + string.digits
@@ -12,6 +14,8 @@ def generate_referral_code():
 
 class Profile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    country = models.CharField(max_length=2, choices=countries.CHOICES, default=countries.default_code,
+                               help_text="Sets the player's currency, payment methods, limits and taxes")
     phone = models.CharField(max_length=20, blank=True)
     referral_code = models.CharField(max_length=12, unique=True, default=generate_referral_code)
     referred_by = models.ForeignKey(

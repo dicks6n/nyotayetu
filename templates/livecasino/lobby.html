@@ -6,7 +6,7 @@
 {% if featured %}{% with hero=featured.0 %}
 <section class="ll-hero" id="hero">
     <div class="ll-hero-copy">
-        <div class="ll-meta"><span id="heroLim">{{ CURRENCY }} {{ hero.min_bet|floatformat:0|intcomma }} – {{ hero.max_bet|floatformat:0|intcomma }}</span><span id="heroPpl">👤 0</span></div>
+        <div class="ll-meta"><span id="heroLim">{{ CURRENCY }} {{ hero.min_bet|scale:SCALE|floatformat:0|intcomma }} – {{ hero.max_bet|scale:SCALE|floatformat:0|intcomma }}</span><span id="heroPpl">👤 0</span></div>
         <h1 id="heroName">{{ hero.name }}</h1>
         <p id="heroTag">{{ hero.tagline }}</p>
         <a class="ll-play" id="heroPlay" href="{% url 'live:table' hero.slug %}">▶ Play it!</a>
@@ -33,7 +33,7 @@
                 <div class="ll-res" data-role="res"></div>
             </div>
             <div class="ll-name">{{ t.name }}</div>
-            <div class="ll-sub"><span class="lim">{{ CURRENCY }} {{ t.min_bet|floatformat:0|intcomma }}–{{ t.max_bet|floatformat:0|intcomma }}</span><span class="ppl" data-role="ppl">{% if t.in_house %}{{ t.tagline }}{% else %}{{ t.provider.name }}{% endif %}</span></div>
+            <div class="ll-sub"><span class="lim">{{ CURRENCY }} {{ t.min_bet|scale:SCALE|floatformat:0|intcomma }}–{{ t.max_bet|scale:SCALE|floatformat:0|intcomma }}</span><span class="ppl" data-role="ppl">{% if t.in_house %}{{ t.tagline }}{% else %}{{ t.provider.name }}{% endif %}</span></div>
         </a>
         {% endfor %}
     </div>

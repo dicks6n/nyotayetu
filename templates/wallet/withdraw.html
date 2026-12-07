@@ -19,22 +19,24 @@
 {% block content %}
 <div class="form-wrap">
     <div class="card card-pad pay-card">
-        <div class="airtel-badge"><span class="airtel-mark">airtel</span><b>money</b></div>
+        <div class="pay-flag">{{ C.flag }} {{ C.name }} · {{ C.currency }}</div>
         <h1 class="page-title" style="text-align:center">Withdraw</h1>
         <p class="page-sub" style="text-align:center">Available: <b class="text-gold">{{ CURRENCY }} {{ balance|floatformat:2 }}</b></p>
         <form method="post">{% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+            {% include 'wallet/_methods.html' with direction="withdrawal" %}
             {% include '_field.html' with field=form.phone %}
             {% include '_field.html' with field=form.amount %}
             {% if tax_rate %}
             <div class="card card-pad tax-box" id="taxBox" data-rate="{{ tax_rate }}">
                 <div class="slip-row"><span>Taken from your wallet</span><b id="tGross">0.00</b></div>
                 <div class="slip-row"><span>Withholding tax {{ tax_rate }}% ({{ authority }})</span><b class="text-red" id="tTax">-0.00</b></div>
-                <div class="slip-row win"><span>You receive on Airtel Money</span><b id="tNet">0.00</b></div>
+                <div class="slip-row win"><span>You receive</span><b id="tNet">0.00</b></div>
             </div>
             {% endif %}
-            <button class="btn btn-magic btn-block" style="padding:14px">Withdraw to Airtel Money</button>
+            <button class="btn btn-magic btn-block" style="padding:14px">Withdraw</button>
         </form>
-        <p class="form-foot" style="font-size:12px">Paid to your Airtel Money wallet. Min {{ CURRENCY }} {{ MIN_WITHDRAWAL }} · max {{ CURRENCY }} {{ MAX_WITHDRAWAL }} per withdrawal.</p>
+        <p class="form-foot" style="font-size:12px">Min {{ CURRENCY }} {{ MIN_WITHDRAWAL }} · max {{ CURRENCY }} {{ MAX_WITHDRAWAL }} per withdrawal.{% if C.code == "KE" %} M-Pesa withdrawals are sent by our team, usually within the hour.{% endif %}</p>
     </div>
 </div>
 {% endblock %}

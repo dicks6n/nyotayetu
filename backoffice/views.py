@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
 from aviator import engine
+from core import countries
 from aviator.models import AviatorBet
 from sports.models import SportsBet
 from wallet.models import Transaction
@@ -16,8 +17,21 @@ from wallet.models import Transaction
 from . import analytics
 
 
+def _country(request):
+    code = request.GET.get("country") or request.session.get("bo_country") or countries.default_code()
+    code = code if code in countries.COUNTRIES else countries.default_code()
+    request.session["bo_country"] = code
+    return countries.get(code)
+
+
 @staff_member_required
 def dashboard(request):
+    c = _country(request)
+    with analytics.country_scope(c.code):
+        return _dashboard(request, c)
+
+
+def _dashboard(request, c):
     period = request.GET.get("period", "7d")
     if period not in analytics.PERIODS:
         period = "7d"
@@ -38,21 +52,23 @@ def dashboard(request):
         "live_round": live_round, "live_phase": live_round.phase(timezone.now()), "live_bets": live_bets,
         "top_value": players.filter(house_net__gt=0).order_by("-house_net")[:8],
         "top_winners": players.filter(house_net__lt=0).order_by("house_net")[:8],
-        "big_wins": (AviatorBet.objects.filter(status=AviatorBet.Status.WON,
+        "big_wins": (AviatorBet.objects.filter(status=AviatorBet.Status.WON, user__profile__country=c.code,
                                                created_at__gte=timezone.now() - timedelta(days=7))
                      .select_related("user", "round").order_by("-payout")[:8]),
-        "pending_withdrawals": (Transaction.objects.filter(kind=Transaction.Kind.WITHDRAWAL,
+        "pending_withdrawals": (Transaction.objects.filter(kind=Transaction.Kind.WITHDRAWAL, user__profile__country=c.code,
                                                            status=Transaction.Status.PENDING)
                                 .select_related("user").order_by("created_at")[:10]),
-        "recent_signups": User.objects.select_related("profile").order_by("-date_joined")[:8],
+        "recent_signups": User.objects.filter(profile__country=c.code).select_related("profile").order_by("-date_joined")[:8],
         "house_edge": settings.AVIATOR["HOUSE_EDGE_PERCENT"],
-        "tax": settings.TAX,
+        "country": c, "countries": countries.COUNTRIES.values(),
     })
 
 
 @staff_member_required
 def players(request):
-    qs = analytics.players_queryset()
+    c = _country(request)
+    with analytics.country_scope(c.code):
+        qs = analytics.players_queryset()
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(Q(username__icontains=q) | Q(profile__phone__icontains=q) | Q(email__icontains=q))
@@ -63,6 +79,7 @@ def players(request):
     page = Paginator(qs, 50).get_page(request.GET.get("page"))
     return render(request, "backoffice/players.html", {
         "page": page, "q": q, "sort": sort, "active": request.GET.get("active") == "1",
+        "country": c, "countries": countries.COUNTRIES.values(),
         "sorts": [("house_net", "Most valuable"), ("winners", "Biggest winners"), ("staked", "Most staked"),
                   ("deposits", "Top depositors"), ("balance", "Balance"), ("last_seen", "Recently active"),
                   ("joined", "Newest")],

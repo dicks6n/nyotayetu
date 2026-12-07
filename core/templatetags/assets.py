@@ -1,5 +1,6 @@
 """{% asset 'css/main.css' %} — a static URL with ?v=<file mtime>, so browsers fetch new CSS/JS after every change."""
 import os
+from decimal import Decimal
 
 from django import template
 from django.contrib.staticfiles import finders
@@ -19,3 +20,12 @@ def asset(path):
     if found:
         url += f"?v={int(os.path.getmtime(found))}"
     return url
+
+
+@register.filter
+def scale(base, factor):
+    """{{ 5|scale:SCALE }} — a base-unit amount in the visitor's currency (see core/countries.py)."""
+    try:
+        return Decimal(str(base)) * int(factor)
+    except Exception:
+        return base

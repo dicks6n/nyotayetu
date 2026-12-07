@@ -12,7 +12,7 @@ def reward_referrer_on_first_deposit(user):
     profile = Profile.objects.select_for_update().get(user=user)
     if profile.referred_by_id and not profile.referral_rewarded and settings.REFERRAL_BONUS > 0:
         wallet_services.credit(
-            profile.referred_by, settings.REFERRAL_BONUS, Transaction.Kind.BONUS,
+            profile.referred_by, wallet_services.cap(profile.referred_by, settings.REFERRAL_BONUS), Transaction.Kind.BONUS,
             note=f"Referral bonus for {user.username}",
         )
         profile.referral_rewarded = True

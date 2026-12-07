@@ -1,4 +1,6 @@
 """Read-only business metrics for the staff back office."""
+import contextlib
+import contextvars
 from datetime import timedelta
 from decimal import Decimal
 
@@ -37,7 +39,33 @@ def period_start(key):
     return None
 
 
+# Money in different currencies never adds up, so every figure is for ONE country at a time.
+_COUNTRY: contextvars.ContextVar = contextvars.ContextVar("backoffice_country", default=None)
+
+
+@contextlib.contextmanager
+def country_scope(code):
+    """with country_scope("KE"): ... — every query below only sees that country's players."""
+    token = _COUNTRY.set(code)
+    try:
+        yield
+    finally:
+        _COUNTRY.reset(token)
+
+
+def _c(qs):
+    code = _COUNTRY.get()
+    if not code:
+        return qs
+    if qs.model is User:
+        return qs.filter(profile__country=code)
+    if any(f.name == "user" for f in qs.model._meta.fields):
+        return qs.filter(user__profile__country=code)
+    return qs                                          # shared things, e.g. Aviator rounds
+
+
 def _since(qs, since, field="created_at"):
+    qs = _c(qs)
     return qs.filter(**{f"{field}__gte": since}) if since else qs
 
 
@@ -69,7 +97,7 @@ def summary(since):
         open_bets=Count("id", filter=Q(status=SportsBet.Status.OPEN)),
     )
     sp_ggr = sp["settled_stakes"] - sp["payouts"]
-    open_liability = SportsBet.objects.filter(status=SportsBet.Status.OPEN).aggregate(v=dsum("potential_win"))["v"]
+    open_liability = _c(SportsBet.objects.filter(status=SportsBet.Status.OPEN)).aggregate(v=dsum("potential_win"))["v"]
 
     rounds = _since(GameRound.objects.filter(settled=True), since, "flight_starts_at").aggregate(
         count=Count("id"), avg=Avg("crash_point"), instant=Count("id", filter=Q(crash_point__lt=Decimal("1.01"))),
@@ -91,7 +119,7 @@ def summary(since):
         "bets": sum(g["bets"] for g in casino_games),
         "players": settled_casino.values("user").distinct().count(),
         "games": casino_games,
-        "in_play": CasinoBet.objects.filter(status=CasinoBet.Status.ACTIVE).aggregate(n=Count("id"), v=dsum("amount")),
+        "in_play": _c(CasinoBet.objects.filter(status=CasinoBet.Status.ACTIVE)).aggregate(n=Count("id"), v=dsum("amount")),
     }
     cs["ggr"] = cs["turnover"] - cs["payouts"]
     cs["hold_pct"] = pct(cs["ggr"], cs["turnover"])
@@ -110,16 +138,16 @@ def summary(since):
     active_ids |= set(settled_casino.values_list("user_id", flat=True).distinct())
     active_ids |= set(sp_qs.values_list("user_id", flat=True).distinct())
     ten_min_ago = timezone.now() - timedelta(minutes=10)
-    online = set(AviatorBet.objects.filter(created_at__gte=ten_min_ago).values_list("user_id", flat=True))
-    online |= set(SportsBet.objects.filter(created_at__gte=ten_min_ago).values_list("user_id", flat=True))
-    online |= set(CasinoBet.objects.filter(created_at__gte=ten_min_ago).values_list("user_id", flat=True))
+    online = set(_c(AviatorBet.objects.filter(created_at__gte=ten_min_ago)).values_list("user_id", flat=True))
+    online |= set(_c(SportsBet.objects.filter(created_at__gte=ten_min_ago)).values_list("user_id", flat=True))
+    online |= set(_c(CasinoBet.objects.filter(created_at__gte=ten_min_ago)).values_list("user_id", flat=True))
     depositors = _since(Transaction.objects.filter(kind=K.DEPOSIT, status=Transaction.Status.COMPLETED), since) \
         .values("user").distinct().count()
 
     ggr = av_ggr + sp_ggr + cs["ggr"] + lv["ggr"]
     turnover = av["turnover"] + sp["stakes"] + cs["turnover"] + lv["turnover"]
     return {
-        "users_total": User.objects.count(),
+        "users_total": _c(User.objects.all()).count(),
         "users_new": _since(User.objects.all(), since, "date_joined").count(),
         "players_active": len(active_ids),
         "players_online": len(online),
@@ -132,8 +160,8 @@ def summary(since):
         "ggr": ggr,
         "ngr": ggr - tx["bonuses"],
         "hold_pct": pct(ggr, turnover),
-        "player_funds": Wallet.objects.aggregate(v=dsum("balance"))["v"],
-        "pending_withdrawals": Transaction.objects.filter(kind=K.WITHDRAWAL, status=Transaction.Status.PENDING)
+        "player_funds": _c(Wallet.objects.all()).aggregate(v=dsum("balance"))["v"],
+        "pending_withdrawals": _c(Transaction.objects.filter(kind=K.WITHDRAWAL, status=Transaction.Status.PENDING))
                                                   .aggregate(n=Count("id"), v=dsum("amount")),
         "aviator": {**av, "ggr": av_ggr, "hold_pct": pct(av_ggr, av["turnover"]),
                     "win_rate": pct(av["wins"], av["bets"])},
@@ -147,7 +175,7 @@ def summary(since):
 
 
 def _tax_summary(since):
-    live = TaxRecord.objects.filter(voided=False)
+    live = _c(TaxRecord.objects.filter(voided=False))
     period = _since(live, since).aggregate(
         excise=dsum("tax_amount", kind=TaxRecord.Kind.EXCISE), wht=dsum("tax_amount", kind=TaxRecord.Kind.WHT))
     owed = live.filter(remitted_at__isnull=True).aggregate(
@@ -166,25 +194,25 @@ def daily_series(days=14):
                 "casino_players": 0, "players": 0, "new_users": 0}
             for d in dates}
 
-    av = (AviatorBet.objects.exclude(status=AviatorBet.Status.CANCELLED).filter(created_at__gte=start)
+    av = (_c(AviatorBet.objects.exclude(status=AviatorBet.Status.CANCELLED)).filter(created_at__gte=start)
           .annotate(day=TruncDate("created_at", tzinfo=tz)).values("day")
           .annotate(turnover=dsum("amount"), payouts=dsum("payout"), players=Count("user", distinct=True)))
     for r in av:
         if r["day"] in rows:
             rows[r["day"]].update(turnover=r["turnover"], payouts=r["payouts"], players=r["players"])
-    sp = (SportsBet.objects.filter(settled_at__gte=start).annotate(day=TruncDate("settled_at", tzinfo=tz))
+    sp = (_c(SportsBet.objects.filter(settled_at__gte=start)).annotate(day=TruncDate("settled_at", tzinfo=tz))
           .values("day").annotate(stake=dsum("stake"), payout=dsum("payout")))
     for r in sp:
         if r["day"] in rows:
             rows[r["day"]]["sports_ggr"] = r["stake"] - r["payout"]
-    cb = (CasinoBet.objects.exclude(status=CasinoBet.Status.ACTIVE).filter(created_at__gte=start)
+    cb = (_c(CasinoBet.objects.exclude(status=CasinoBet.Status.ACTIVE)).filter(created_at__gte=start)
           .annotate(day=TruncDate("created_at", tzinfo=tz)).values("day")
           .annotate(stake=dsum("amount"), payout=dsum("payout"), players=Count("user", distinct=True)))
     for r in cb:
         if r["day"] in rows:
             rows[r["day"]]["casino_ggr"] = r["stake"] - r["payout"]
             rows[r["day"]]["casino_players"] = r["players"]
-    nu = (User.objects.filter(date_joined__gte=start).annotate(day=TruncDate("date_joined", tzinfo=tz))
+    nu = (_c(User.objects.filter(date_joined__gte=start)).annotate(day=TruncDate("date_joined", tzinfo=tz))
           .values("day").annotate(n=Count("id")))
     for r in nu:
         if r["day"] in rows:
@@ -224,7 +252,7 @@ def bar_chart(series, key, width=720, height=200, pad_top=14, pad_bottom=24):
 # ---------------------------------------------------------------------------- players
 def players_queryset():
     t = "transactions__"
-    return (User.objects.select_related("profile", "wallet").annotate(
+    return (_c(User.objects.all()).select_related("profile", "wallet").annotate(
         deposits=dsum(t + "amount", transactions__kind=K.DEPOSIT, transactions__status=Transaction.Status.COMPLETED),
         withdrawn_neg=dsum(t + "amount", transactions__kind=K.WITHDRAWAL),
         staked_neg=dsum(t + "amount", transactions__kind__in=STAKE_KINDS),

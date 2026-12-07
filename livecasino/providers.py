@@ -32,6 +32,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from core import countries
 from wallet import services as wallet
 from wallet.models import Transaction
 
@@ -48,7 +49,7 @@ def launch_url(session: ProviderSession, request=None) -> str:
     lobby = request.build_absolute_uri("/live-casino/") if request else "/live-casino/"
     return session.provider.launch_url.format(
         token=session.token, game=(session.table.provider_game if session.table else ""),
-        currency=settings.CURRENCY, lang="en", lobby=lobby)
+        currency=countries.for_user(session.user).currency, lang="en", lobby=lobby)
 
 
 def signature_ok(provider: LiveProvider, body: bytes, signature: str) -> bool:
@@ -59,7 +60,7 @@ def signature_ok(provider: LiveProvider, body: bytes, signature: str) -> bool:
 
 
 def _ok(user):
-    return {"status": "OK", "balance": str(wallet.get_wallet(user).balance), "currency": settings.CURRENCY}
+    return {"status": "OK", "balance": str(wallet.get_wallet(user).balance), "currency": countries.for_user(user).currency}
 
 
 def _err(status, message=""):

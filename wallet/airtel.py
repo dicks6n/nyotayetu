@@ -30,18 +30,21 @@ class AirtelError(Exception):
     pass
 
 
-def cfg():
-    return settings.AIRTEL
+def cfg(country="ZM") -> dict:
+    """Airtel credentials + market for one country (settings.AIRTEL[country])."""
+    from core import countries
+    c = countries.get(country)
+    return {**settings.AIRTEL.get(country, {}), "ENV": settings.AIRTEL["ENV"], "COUNTRY": c.code, "CURRENCY": c.currency}
 
 
-def configured() -> bool:
-    return bool(cfg()["CLIENT_ID"] and cfg()["CLIENT_SECRET"])
+def configured(country="ZM") -> bool:
+    return bool(cfg(country).get("CLIENT_ID") and cfg(country).get("CLIENT_SECRET"))
 
 
-def _http(method, path, body=None, token=None, timeout=30):
-    url = BASE_URLS.get(cfg()["ENV"], BASE_URLS["sandbox"]) + path
-    headers = {"Content-Type": "application/json", "Accept": "*/*",
-               "X-Country": cfg()["COUNTRY"], "X-Currency": cfg()["CURRENCY"]}
+def _http(method, path, body=None, token=None, timeout=30, country="ZM"):
+    c = cfg(country)
+    url = BASE_URLS.get(c["ENV"], BASE_URLS["sandbox"]) + path
+    headers = {"Content-Type": "application/json", "Accept": "*/*", "X-Country": c["COUNTRY"], "X-Currency": c["CURRENCY"]}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     data = json.dumps(body).encode() if body is not None else None
@@ -56,18 +59,19 @@ def _http(method, path, body=None, token=None, timeout=30):
         raise AirtelError(f"Airtel API unreachable: {exc}") from exc
 
 
-def token() -> str:
-    cached = cache.get("airtel:token")
+def token(country="ZM") -> str:
+    cached = cache.get(f"airtel:token:{country}")
     if cached:
         return cached
-    if not configured():
-        raise AirtelError("Airtel Money is not configured (AIRTEL_CLIENT_ID / AIRTEL_CLIENT_SECRET)")
-    data = _http("POST", "/auth/oauth2/token", {"client_id": cfg()["CLIENT_ID"], "client_secret": cfg()["CLIENT_SECRET"],
-                                                "grant_type": "client_credentials"})
+    if not configured(country):
+        raise AirtelError(f"Airtel Money is not configured for {country} (AIRTEL_{country}_CLIENT_ID / _CLIENT_SECRET)")
+    c = cfg(country)
+    data = _http("POST", "/auth/oauth2/token", {"client_id": c["CLIENT_ID"], "client_secret": c["CLIENT_SECRET"],
+                                                "grant_type": "client_credentials"}, country=country)
     tok = data.get("access_token")
     if not tok:
         raise AirtelError("Airtel did not return an access token")
-    cache.set("airtel:token", tok, max(60, int(data.get("expires_in", 3600)) - 120))
+    cache.set(f"airtel:token:{country}", tok, max(60, int(data.get("expires_in", 3600)) - 120))
     return tok
 
 
@@ -80,32 +84,33 @@ def _txn(data) -> dict:
             "result_code": status.get("result_code", "")}
 
 
-def request_payment(msisdn: str, amount, tx_id: str, reference: str) -> dict:
+def request_payment(msisdn: str, amount, tx_id: str, reference: str, country="ZM") -> dict:
     """USSD push: the player approves with their Airtel Money PIN. The result arrives by callback / status check."""
+    c = cfg(country)
     body = {"reference": reference[:64],
-            "subscriber": {"country": cfg()["COUNTRY"], "currency": cfg()["CURRENCY"], "msisdn": msisdn},
-            "transaction": {"amount": float(amount), "country": cfg()["COUNTRY"], "currency": cfg()["CURRENCY"], "id": tx_id}}
-    res = _txn(_http("POST", "/merchant/v1/payments/", body, token()))
+            "subscriber": {"country": c["COUNTRY"], "currency": c["CURRENCY"], "msisdn": msisdn},
+            "transaction": {"amount": float(amount), "country": c["COUNTRY"], "currency": c["CURRENCY"], "id": tx_id}}
+    res = _txn(_http("POST", "/merchant/v1/payments/", body, token(country), country=country))
     if not res["ok"]:
         raise AirtelError(res["message"] or "Airtel refused the payment request")
     return res
 
 
-def payment_status(tx_id: str) -> dict:
-    return _txn(_http("GET", f"/standard/v1/payments/{tx_id}", token=token()))
+def payment_status(tx_id: str, country="ZM") -> dict:
+    return _txn(_http("GET", f"/standard/v1/payments/{tx_id}", token=token(country), country=country))
 
 
-def disburse(msisdn: str, amount, tx_id: str, reference: str) -> dict:
-    if not cfg()["DISBURSEMENT_PIN"]:
-        raise AirtelError("AIRTEL_DISBURSEMENT_PIN (encrypted) is not set")
-    body = {"payee": {"msisdn": msisdn}, "reference": reference[:64], "pin": cfg()["DISBURSEMENT_PIN"],
+def disburse(msisdn: str, amount, tx_id: str, reference: str, country="ZM") -> dict:
+    pin = cfg(country).get("DISBURSEMENT_PIN")
+    if not pin:
+        raise AirtelError(f"AIRTEL_{country}_DISBURSEMENT_PIN (encrypted) is not set")
+    body = {"payee": {"msisdn": msisdn}, "reference": reference[:64], "pin": pin,
             "transaction": {"amount": float(amount), "id": tx_id}}
-    res = _txn(_http("POST", "/standard/v1/disbursements/", body, token()))
+    res = _txn(_http("POST", "/standard/v1/disbursements/", body, token(country), country=country))
     if not res["ok"] and res["status"] != SUCCESS:
         raise AirtelError(res["message"] or "Airtel refused the disbursement")
     return res
 
 
-def disbursement_status(tx_id: str) -> dict:
-    return _txn(_http("GET", f"/standard/v1/disbursements/{tx_id}", token=token()))
-
+def disbursement_status(tx_id: str, country="ZM") -> dict:
+    return _txn(_http("GET", f"/standard/v1/disbursements/{tx_id}", token=token(country), country=country))

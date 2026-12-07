@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from aviator.engine import mask
+from core import countries
 from wallet.services import get_wallet
 
 from . import arcade, games, services
@@ -273,10 +274,11 @@ def arcade_page(request, slug):
         from django.http import Http404
         raise Http404("Unknown game")
     rtp = round(g.rtp() * 100, 2)
+    c = countries.for_request(request)
     return render(request, "casino/arcade.html", {
         "game": arcade_card(g), "cfg": CFG, "rtp": f"{rtp:g}",
         "config": {"slug": g.slug, "name": g.name, "family": g.family, "kind": g.kind, "info": g.info(),
-                   "minBet": CFG["MIN_BET"], "maxBet": CFG["MAX_BET"]}})
+                   "minBet": float(c.money(CFG["MIN_BET"])), "maxBet": float(c.money(CFG["MAX_BET"]))}})
 
 
 def _arcade_api(fn):

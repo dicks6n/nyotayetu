@@ -22,6 +22,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from casino import fair
+from core import countries
 from wallet import services as wallet
 from wallet.models import Transaction
 
@@ -84,7 +85,7 @@ def settle(rnd: LiveRound) -> int:
             per_user[bet.user] += bet.payout
         LiveBet.objects.bulk_update(bets, ["payout", "status"])
         for user, total in per_user.items():
-            total = min(total, Decimal(CFG["MAX_WIN"]))
+            total = min(total, wallet.cap(user, CFG["MAX_WIN"]))
             if total > 0:
                 wallet.credit(user, total, Transaction.Kind.LIVE_WIN, reference=f"LV{rnd.pk}",
                               note=f"{rnd.table.name} #{rnd.sequence}")
@@ -102,6 +103,7 @@ def place(user, table: LiveTable, sequence: int, spots: dict) -> dict:
     rnd = current_round(table)
     if rnd.sequence != int(sequence) or rnd.phase(timezone.now()) != "betting":
         raise LiveError("No more bets — wait for the next round")
+    c = countries.for_user(user)
     rules = games.RULES[table.game]
     wanted: dict = {}
     for raw, amount in (spots or {}).items():
@@ -112,14 +114,14 @@ def place(user, table: LiveTable, sequence: int, spots: dict) -> dict:
             raise LiveError("Invalid amount")
         if amount <= 0:
             continue
-        if amount < table.min_bet:
-            raise LiveError(f"Minimum per bet is {settings.CURRENCY} {table.min_bet:,.0f}")
+        if amount < c.money(table.min_bet):
+            raise LiveError(f"Minimum per bet is {c.fmt(c.money(table.min_bet))}")
         wanted[spot] = wanted.get(spot, Decimal("0")) + amount
     if len(wanted) > 60:
         raise LiveError("Too many bets on one round")
     total = sum(wanted.values(), Decimal("0"))
-    if total > table.max_bet:
-        raise LiveError(f"Table limit is {settings.CURRENCY} {table.max_bet:,.0f} per round")
+    if total > c.money(table.max_bet):
+        raise LiveError(f"Table limit is {c.fmt(c.money(table.max_bet))} per round")
     if total:
         try:
             wallet.validate_stake(user, total, table.min_bet, table.max_bet)
@@ -194,7 +196,7 @@ def state(table: LiveTable, user=None, viewer_key=None) -> dict:
         data["my_bets"] = {b.spot: str(b.amount) for b in mine}
         if phase == "result" and mine:
             data["my_result"] = {"staked": str(sum(b.amount for b in mine)),
-                                 "returned": str(min(sum(b.payout for b in mine), Decimal(CFG["MAX_WIN"])))}
+                                 "returned": str(min(sum(b.payout for b in mine), wallet.cap(user, CFG["MAX_WIN"])))}
         last = LiveBet.objects.filter(user=user, round__table=table).exclude(round=rnd).order_by("-round__sequence").first()
         data["rebet"] = ({b.spot: str(b.amount) for b in last.round.bets.filter(user=user)} if last else {})
     return data

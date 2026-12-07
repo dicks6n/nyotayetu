@@ -5,6 +5,7 @@
 <div class="bo-head">
     <div>
         <h1 class="page-title">Players</h1>
+        <div class="chips" style="margin:6px 0 0">{% for k in countries %}<a href="?country={{ k.code }}" class="chip {% if k.code == country.code %}active{% endif %}">{{ k.flag }} {{ k.name }}</a>{% endfor %}</div>
         <p class="page-sub" style="margin:0">{{ page.paginator.count|intcomma }} account{{ page.paginator.count|pluralize }} · house net = staked − paid back (positive means the house is ahead)</p>
     </div>
     <a href="{% url 'backoffice:dashboard' %}" class="chip">← Dashboard</a>

@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from core import countries
 from wallet.services import get_wallet
 
 from . import engine, games, providers
@@ -28,8 +29,9 @@ def lobby(request):
     featured = [t for t in house if t.is_featured] or house[:3]
     rails = [(key, label, [t for t in tables if t.category == key]) for key, label in CATEGORIES]
     from django.urls import reverse
+    c = countries.for_request(request)
     featured_json = [{"slug": t.slug, "name": t.name, "tagline": t.tagline, "url": reverse("live:table", args=[t.slug]),
-                      "limits": f"{settings.CURRENCY} {t.min_bet:,.0f} – {t.max_bet:,.0f}",
+                      "limits": f"{c.fmt(c.money(t.min_bet))} – {c.money(t.max_bet):,.0f}",
                       "game": t.game} for t in featured]
     return render(request, "livecasino/lobby.html", {
         "tables": tables, "featured": featured, "featured_json": featured_json, "rails": [r for r in rails if r[2]],
@@ -47,10 +49,12 @@ def table(request, slug):
     t = get_object_or_404(LiveTable, slug=slug, is_active=True)
     if not t.in_house:
         return provider_launch(request, t)
+    c = countries.for_request(request)
     return render(request, "livecasino/table.html", {
         "t": t, "rtp": games.rtp_table(t.game),
-        "config": {"slug": t.slug, "game": t.game, "name": t.name, "min": float(t.min_bet), "max": float(t.max_bet),
-                   "chips": [c for c in CHIPS if c <= t.max_bet], "betting": t.betting_seconds,
+        "config": {"slug": t.slug, "game": t.game, "name": t.name, "min": float(c.money(t.min_bet)),
+                   "max": float(c.money(t.max_bet)), "chips": [x * c.scale for x in CHIPS if x <= t.max_bet],
+                   "betting": t.betting_seconds,
                    "red": sorted(games.RED), "wheel": games.WHEEL, "total_pays": games.TOTAL_PAYS,
                    "loggedIn": request.user.is_authenticated},
     })

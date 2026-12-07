@@ -7,13 +7,13 @@
     <div class="slip-items"></div>
     <div class="field">
         <label for="stake">Stake ({{ CURRENCY }})</label>
-        <input type="number" id="stake" class="input" value="10" min="1" step="1" inputmode="numeric">
+        <input type="number" id="stake" class="input" value="{{ 10|scale:SCALE|floatformat:0 }}" min="{{ C.min_stake }}" step="1" inputmode="numeric">
     </div>
     <div class="chips">
-        <button type="button" class="chip" data-stake="5">5</button>
-        <button type="button" class="chip" data-stake="10">10</button>
-        <button type="button" class="chip" data-stake="50">50</button>
-        <button type="button" class="chip" data-stake="100">100</button>
+        <button type="button" class="chip" data-stake="{{ 5|scale:SCALE|floatformat:0 }}">{{ 5|scale:SCALE|floatformat:0 }}</button>
+        <button type="button" class="chip" data-stake="{{ 10|scale:SCALE|floatformat:0 }}">{{ 10|scale:SCALE|floatformat:0 }}</button>
+        <button type="button" class="chip" data-stake="{{ 50|scale:SCALE|floatformat:0 }}">{{ 50|scale:SCALE|floatformat:0 }}</button>
+        <button type="button" class="chip" data-stake="{{ 100|scale:SCALE|floatformat:0 }}">{{ 100|scale:SCALE|floatformat:0 }}</button>
     </div>
     <div class="slip-row"><span>Total odds</span><b id="totalOdds">—</b></div>
     <div class="slip-row win"><span>Potential win</span><b id="potentialWin">0.00</b></div>
