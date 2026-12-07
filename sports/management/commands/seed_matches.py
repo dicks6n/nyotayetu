@@ -50,7 +50,7 @@ class Command(BaseCommand):
         made = 0
         for spec in LEAGUES:
             league, _ = League.objects.update_or_create(
-                external_id=str(spec["api_id"]),
+                external_id=str(spec["api_id"] or f"{spec['country']}:{spec['name']}"),
                 defaults={"name": spec["name"], "country": spec["country"], "flag": spec["flag"],
                           "priority": spec["priority"]})
             big = spec["priority"] <= 12

@@ -1,19 +1,45 @@
 {% extends 'base.html' %}
 {% block title %}Deposit{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    const input = document.getElementById("id_amount"), box = document.getElementById("taxBox");
+    document.querySelectorAll("[data-quick]").forEach((c) => c.addEventListener("click", () => { input.value = c.dataset.quick; input.dispatchEvent(new Event("input")); }));
+    if (!box) return;
+    const rate = Number(box.dataset.rate) / 100, f = (v) => Luma.fmt(v);
+    const paint = () => {
+        const g = Math.max(0, Number(input.value) || 0), t = Math.round(g * rate * 100) / 100;
+        document.getElementById("tGross").textContent = f(g);
+        document.getElementById("tTax").textContent = "-" + f(t);
+        document.getElementById("tNet").textContent = f(g - t);
+    };
+    input.addEventListener("input", paint); paint();
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="form-wrap">
-    <div class="card card-pad" style="padding:28px">
-        <div style="text-align:center;font-size:44px">💎</div>
+    <div class="card card-pad pay-card">
+        <div class="airtel-badge"><span class="airtel-mark">airtel</span><b>money</b></div>
         <h1 class="page-title" style="text-align:center">Deposit</h1>
-        <p class="page-sub" style="text-align:center">Top up instantly via M-Pesa.</p>
+        <p class="page-sub" style="text-align:center">Top up from your Airtel Money wallet — you'll get a PIN prompt on your phone.</p>
         <form method="post">{% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
             {% include '_field.html' with field=form.phone %}
             {% include '_field.html' with field=form.amount %}
-            <div class="chips">{% for a in quick_amounts %}<button type="button" class="chip" onclick="document.getElementById('id_amount').value={{ a }}">{{ a }}</button>{% endfor %}</div>
+            <div class="chips">{% for a in quick_amounts %}<button type="button" class="chip" data-quick="{{ a }}">K{{ a }}</button>{% endfor %}</div>
+            {% if tax_rate %}
+            <div class="card card-pad tax-box" id="taxBox" data-rate="{{ tax_rate }}">
+                <div class="slip-row"><span>You pay (Airtel Money)</span><b id="tGross">0.00</b></div>
+                <div class="slip-row"><span>Tax {{ tax_rate }}% ({{ authority }})</span><b class="text-red" id="tTax">-0.00</b></div>
+                <div class="slip-row win"><span>Added to your wallet</span><b id="tNet">0.00</b></div>
+            </div>
+            {% endif %}
             <input type="hidden" name="next" value="{{ request.GET.next }}">
-            <button class="btn btn-gold btn-block" style="padding:14px">Deposit now</button>
+            <button class="btn btn-gold btn-block" style="padding:14px">Deposit with Airtel Money</button>
         </form>
-        <p class="form-foot" style="font-size:12px">Demo mode: deposits are credited instantly without a real payment.</p>
+        <p class="form-foot" style="font-size:12px">Airtel Money numbers only (097, 077, 057). Min {{ CURRENCY }} {{ MIN_DEPOSIT }}.
+            {% if DEMO_PAYMENTS %}<b>Demo mode:</b> deposits are credited instantly without a real payment.{% endif %}</p>
     </div>
 </div>
 {% endblock %}

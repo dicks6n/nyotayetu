@@ -34,10 +34,10 @@ _rng = random.SystemRandom()
 _last_tick = 0.0
 
 VIRTUAL_TEAMS = [
-    ("Nairobi Lions", 1.25), ("Mombasa Sharks", 1.15), ("Kisumu Flamingos", 1.0), ("Nakuru Rhinos", 1.1),
-    ("Eldoret Eagles", 1.2), ("Thika Buffaloes", 0.95), ("Machakos Leopards", 0.9), ("Nyeri Hornbills", 0.85),
-    ("Kakamega Cheetahs", 1.05), ("Malindi Dolphins", 0.9), ("Garissa Camels", 0.8), ("Naivasha Hippos", 0.95),
-    ("Kericho Tea Kings", 1.0), ("Lamu Dhows", 0.85), ("Kitale Zebras", 0.9), ("Embu Elephants", 1.1),
+    ("Lusaka Lions", 1.25), ("Ndola Eagles", 1.15), ("Kitwe Copper", 1.0), ("Livingstone Falls", 1.1),
+    ("Kabwe Rhinos", 1.2), ("Chingola Miners", 0.95), ("Kasama Leopards", 0.9), ("Chipata Hippos", 0.85),
+    ("Mongu Fish Eagles", 1.05), ("Solwezi Bulls", 0.9), ("Mansa Crocs", 0.8), ("Mazabuka Sugar", 0.95),
+    ("Choma Zebras", 1.0), ("Kafue Kudus", 0.85), ("Luanshya Buffaloes", 0.9), ("Monze Warriors", 1.1),
 ]
 
 
@@ -50,7 +50,9 @@ def ensure_lambdas(match: Match):
 
 def reprice(match: Match):
     ensure_lambdas(match)
-    if match.status == Match.Status.LIVE:
+    if match.awaiting_result:
+        match.odds = {}
+    elif match.status == Match.Status.LIVE:
         score = (match.home_score or 0, match.away_score or 0)
         match.odds = markets.price(match.lambda_home, match.lambda_away, match.minute, score,
                                    match.ht_result_score)
@@ -117,10 +119,7 @@ def advance_manual(match: Match, now):
         match.home_score = match.home_score or 0
         match.away_score = match.away_score or 0
     period, minute = _clock((now - match.kickoff).total_seconds(), 60, CFG["HALF_TIME_MINUTES"] * 60)
-    if period == "FT":
-        # wait for staff to confirm the result; no betting meanwhile
-        period, minute = "2H", 90
-        match.suspended_until = now + timedelta(minutes=5)
+    # at FT the match stays LIVE with period "FT" (awaiting result) until staff confirm it; no markets are offered
     match.period, match.minute = period, minute
 
 
@@ -223,7 +222,7 @@ def state(match: Match, full=False) -> dict:
     data = {
         "id": match.id, "status": match.status, "period": match.period, "minute": match.minute,
         "score": [match.home_score, match.away_score], "ht": [match.ht_home, match.ht_away],
-        "suspended": match.is_suspended, "events": match.events or [],
+        "suspended": match.is_suspended, "awaiting": match.awaiting_result, "events": match.events or [],
         "kickoff": match.kickoff.isoformat(), "markets": len(match.odds or {}),
     }
     odds = match.odds or {}

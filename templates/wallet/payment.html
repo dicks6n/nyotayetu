@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Approve on your phone{% endblock %}
+{% block content %}
+<div class="form-wrap">
+    <div class="card card-pad pay-card" id="pay" data-url="{% url 'wallet:payment_status' mp.reference %}" data-status="{{ mp.status }}">
+        <div class="airtel-badge"><span class="airtel-mark">airtel</span><b>money</b></div>
+        <div class="pay-state" data-show="pending">
+            <div class="pay-phone">📱</div>
+            <h1 class="page-title" style="text-align:center">Check your phone</h1>
+            <p class="page-sub" style="text-align:center">Enter your Airtel Money PIN on <b>{{ number }}</b> to pay <b>{{ CURRENCY }} {{ mp.amount|floatformat:2 }}</b>.</p>
+            <p class="muted small" style="text-align:center">No prompt? Dial *115# to approve pending payments. This page updates by itself.</p>
+        </div>
+        <div class="pay-state" data-show="success" hidden>
+            <div class="pay-phone">✅</div>
+            <h1 class="page-title" style="text-align:center">Deposit received</h1>
+            <p class="page-sub" style="text-align:center">{{ CURRENCY }} {{ mp.amount|floatformat:2 }} is in your wallet. Good luck!</p>
+            <a class="btn btn-gold btn-block" href="{% url 'core:home' %}">Play now</a>
+        </div>
+        <div class="pay-state" data-show="failed" hidden>
+            <div class="pay-phone">⚠️</div>
+            <h1 class="page-title" style="text-align:center">Payment not completed</h1>
+            <p class="page-sub" style="text-align:center" id="payMsg">{{ mp.message|default:"The payment was declined or timed out." }}</p>
+            <a class="btn btn-gold btn-block" href="{% url 'wallet:deposit' %}">Try again</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    const box = document.getElementById("pay");
+    const show = (st) => box.querySelectorAll(".pay-state").forEach((el) => { el.hidden = el.dataset.show !== st; });
+    show(box.dataset.status === "approval" ? "pending" : box.dataset.status);
+    let tries = 0;
+    async function poll() {
+        if (box.dataset.status !== "pending" || tries++ > 45) return;
+        try {
+            const d = await Luma.api(box.dataset.url);
+            box.dataset.status = d.status; show(d.status);
+            if (d.status === "failed" && d.message) document.getElementById("payMsg").textContent = d.message;
+            if (d.status === "success") Luma.setBalance(d.balance);
+        } catch (e) { /* keep trying */ }
+        setTimeout(poll, 4000);
+    }
+    setTimeout(poll, 3000);
+})();
+</script>
+{% endblock %}

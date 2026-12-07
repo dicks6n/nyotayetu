@@ -1,0 +1,111 @@
+"""
+Airtel Money (Airtel Africa Open API) client — collections (USSD push) and disbursements.
+
+    auth           POST /auth/oauth2/token                     client_credentials → bearer token
+    collect        POST /merchant/v1/payments/                 player gets a PIN prompt on their phone
+    collect status GET  /standard/v1/payments/{id}
+    disburse       POST /standard/v1/disbursements/            pay a player's Airtel Money wallet
+    disburse status GET /standard/v1/disbursements/{id}
+
+Transaction status codes: TS = success, TF = failed, TIP / TA = in progress / ambiguous (check again).
+
+Field names follow Airtel's v1 collection & disbursement APIs. Check them against the docs on your
+developer portal (https://developers.airtel.africa) and run sandbox payments before going live.
+Uses only the standard library.
+"""
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+
+from django.conf import settings
+from django.core.cache import cache
+
+BASE_URLS = {"sandbox": "https://openapiuat.airtel.africa", "production": "https://openapi.airtel.africa"}
+SUCCESS, FAILED = "TS", "TF"
+
+
+class AirtelError(Exception):
+    pass
+
+
+def cfg():
+    return settings.AIRTEL
+
+
+def configured() -> bool:
+    return bool(cfg()["CLIENT_ID"] and cfg()["CLIENT_SECRET"])
+
+
+def _http(method, path, body=None, token=None, timeout=30):
+    url = BASE_URLS.get(cfg()["ENV"], BASE_URLS["sandbox"]) + path
+    headers = {"Content-Type": "application/json", "Accept": "*/*",
+               "X-Country": cfg()["COUNTRY"], "X-Currency": cfg()["CURRENCY"]}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read()[:300].decode(errors="replace")
+        raise AirtelError(f"Airtel API {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        raise AirtelError(f"Airtel API unreachable: {exc}") from exc
+
+
+def token() -> str:
+    cached = cache.get("airtel:token")
+    if cached:
+        return cached
+    if not configured():
+        raise AirtelError("Airtel Money is not configured (AIRTEL_CLIENT_ID / AIRTEL_CLIENT_SECRET)")
+    data = _http("POST", "/auth/oauth2/token", {"client_id": cfg()["CLIENT_ID"], "client_secret": cfg()["CLIENT_SECRET"],
+                                                "grant_type": "client_credentials"})
+    tok = data.get("access_token")
+    if not tok:
+        raise AirtelError("Airtel did not return an access token")
+    cache.set("airtel:token", tok, max(60, int(data.get("expires_in", 3600)) - 120))
+    return tok
+
+
+def _txn(data) -> dict:
+    """The `data.transaction` object of an Airtel response, plus the top-level status block."""
+    tx = (data.get("data") or {}).get("transaction") or {}
+    status = data.get("status") or {}
+    return {"id": tx.get("id"), "status": tx.get("status"), "airtel_money_id": tx.get("airtel_money_id") or tx.get("reference_id"),
+            "message": tx.get("message") or status.get("message", ""), "ok": status.get("success", True),
+            "result_code": status.get("result_code", "")}
+
+
+def request_payment(msisdn: str, amount, tx_id: str, reference: str) -> dict:
+    """USSD push: the player approves with their Airtel Money PIN. The result arrives by callback / status check."""
+    body = {"reference": reference[:64],
+            "subscriber": {"country": cfg()["COUNTRY"], "currency": cfg()["CURRENCY"], "msisdn": msisdn},
+            "transaction": {"amount": float(amount), "country": cfg()["COUNTRY"], "currency": cfg()["CURRENCY"], "id": tx_id}}
+    res = _txn(_http("POST", "/merchant/v1/payments/", body, token()))
+    if not res["ok"]:
+        raise AirtelError(res["message"] or "Airtel refused the payment request")
+    return res
+
+
+def payment_status(tx_id: str) -> dict:
+    return _txn(_http("GET", f"/standard/v1/payments/{tx_id}", token=token()))
+
+
+def disburse(msisdn: str, amount, tx_id: str, reference: str) -> dict:
+    if not cfg()["DISBURSEMENT_PIN"]:
+        raise AirtelError("AIRTEL_DISBURSEMENT_PIN (encrypted) is not set")
+    body = {"payee": {"msisdn": msisdn}, "reference": reference[:64], "pin": cfg()["DISBURSEMENT_PIN"],
+            "transaction": {"amount": float(amount), "id": tx_id}}
+    res = _txn(_http("POST", "/standard/v1/disbursements/", body, token()))
+    if not res["ok"] and res["status"] != SUCCESS:
+        raise AirtelError(res["message"] or "Airtel refused the disbursement")
+    return res
+
+
+def disbursement_status(tx_id: str) -> dict:
+    return _txn(_http("GET", f"/standard/v1/disbursements/{tx_id}", token=token()))
+

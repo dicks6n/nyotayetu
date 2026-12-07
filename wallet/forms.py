@@ -1,22 +1,39 @@
 from django import forms
 from django.conf import settings
 
+from core import phones
+
+
+class AirtelNumberField(forms.CharField):
+    """An Airtel Zambia number (097 / 077 / 057), returned normalised as 260XXXXXXXXX."""
+    def __init__(self, **kwargs):
+        kwargs.setdefault("widget", forms.TextInput(attrs={"placeholder": "097 123 4567", "inputmode": "tel",
+                                                           "autocomplete": "tel"}))
+        kwargs.setdefault("label", "Airtel Money number")
+        super().__init__(**kwargs)
+
+    def clean(self, value):
+        value = super().clean(value)
+        try:
+            number = phones.normalize(value)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+        if not phones.is_airtel(number):
+            raise forms.ValidationError("Only Airtel Money numbers are supported (097, 077 or 057).")
+        return number
+
 
 class DepositForm(forms.Form):
-    phone = forms.RegexField(
-        regex=r"^(?:\+?254|0)?7\d{8}$|^(?:\+?254|0)?1\d{8}$",
-        error_messages={"invalid": "Enter a valid Safaricom number e.g. 0712345678"},
-        widget=forms.TextInput(attrs={"placeholder": "07XX XXX XXX", "inputmode": "tel"}),
-    )
+    phone = AirtelNumberField()
     amount = forms.DecimalField(
-        min_value=settings.MIN_DEPOSIT, max_value=300000, decimal_places=2,
+        min_value=settings.MIN_DEPOSIT, max_value=settings.MAX_DEPOSIT, decimal_places=2,
         widget=forms.NumberInput(attrs={"placeholder": "Amount", "step": "1"}),
     )
 
 
 class WithdrawForm(forms.Form):
-    phone = DepositForm.base_fields["phone"]
+    phone = AirtelNumberField()
     amount = forms.DecimalField(
-        min_value=settings.MIN_WITHDRAWAL, max_value=150000, decimal_places=2,
+        min_value=settings.MIN_WITHDRAWAL, max_value=settings.MAX_WITHDRAWAL, decimal_places=2,
         widget=forms.NumberInput(attrs={"placeholder": "Amount", "step": "1"}),
     )

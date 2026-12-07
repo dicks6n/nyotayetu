@@ -31,12 +31,12 @@ from wallet.models import Transaction, Wallet
 
 K = Transaction.Kind
 DEMO_DOMAIN = "demo.local"
-NAMES = ["kamau", "wanjiru", "otieno", "achieng", "mwangi", "njeri", "kiprop", "chebet", "omondi", "wambui",
-         "mutua", "akinyi", "kibet", "nyambura", "odhiambo", "wairimu", "barasa", "maina", "atieno", "brian",
-         "kevin", "faith", "mercy", "dennis", "sharon", "collins", "ivy", "juma", "halima", "baraka", "zawadi",
-         "tony", "grace", "eric", "lucy", "moses", "esther", "peter", "joy", "sam"]
-TEAMS = ["Gor Mahia", "AFC Leopards", "Tusker", "Shabana", "Bandari", "KCB", "Police FC", "Kakamega Homeboyz",
-         "Arsenal", "Chelsea", "Liverpool", "Man City", "Real Madrid", "Barcelona", "Inter", "Napoli"]
+NAMES = ["mwila", "chanda", "mutale", "bwalya", "musonda", "mulenga", "chilufya", "nkandu", "kalaba", "banda",
+         "phiri", "tembo", "zulu", "mwansa", "kabwe", "lungu", "sakala", "daka", "ngoma", "mbewe", "chola", "kasonde",
+         "mumba", "chisanga", "sichone", "habeenzu", "hamoonga", "mwape", "kunda", "nalumango", "natasha", "brian",
+         "precious", "memory", "gift", "blessings", "joseph", "ruth", "emmanuel", "faith"]
+TEAMS = ["ZESCO United", "Power Dynamos", "Nkana", "Zanaco", "Green Buffaloes", "Red Arrows", "Forest Rangers",
+         "Napsa Stars", "Arsenal", "Chelsea", "Liverpool", "Man City", "Real Madrid", "Barcelona", "Inter", "Napoli"]
 
 
 def q(v):
@@ -77,7 +77,7 @@ class Command(BaseCommand):
         if rng.random() < 0.15 and p["deposits"] > 3:   # some players simply stop
             return False
         amount = q(rng.choice([1, 2, 2, 5, 10, 20]) * p["deposit_size"])
-        self.tx(p["user"], K.DEPOSIT, amount, at - timedelta(minutes=rng.randint(1, 20)), note="M-Pesa (demo)")
+        self.tx(p["user"], K.DEPOSIT, amount, at - timedelta(minutes=rng.randint(1, 20)), note="Airtel Money (demo)")
         p["deposits"] += 1
         return self.balances[p["user"].id] >= stake
 
@@ -86,7 +86,7 @@ class Command(BaseCommand):
         if bal > p["deposit_size"] * 8 and rng.random() < 0.25:
             amount = q(bal * Decimal(rng.choice(["0.5", "0.7", "0.9"])))
             status = Transaction.Status.PENDING if recent and rng.random() < 0.5 else Transaction.Status.COMPLETED
-            self.tx(p["user"], K.WITHDRAWAL, -amount, at, note="To M-Pesa (demo)", status=status)
+            self.tx(p["user"], K.WITHDRAWAL, -amount, at, note="To Airtel Money (demo)", status=status)
 
     def casino_play(self, rng, p, at):
         """One instant casino bet using the real provably-fair maths and a real seed pair."""
@@ -167,7 +167,7 @@ class Command(BaseCommand):
             user = User.objects.create(username=name, email=f"{name}@{DEMO_DOMAIN}", date_joined=joined)
             user.set_unusable_password()
             user.save(update_fields=["password"])
-            Profile.objects.filter(user=user).update(phone=f"2547{rng.randint(10000000, 99999999)}")
+            Profile.objects.filter(user=user).update(phone=f"260{rng.choice([97, 77])}{rng.randint(1000000, 9999999)}")
             self.balances[user.id] = Decimal("0")
             style = rng.choices(["cautious", "balanced", "risky"], weights=[4, 4, 2])[0]
             players.append({
@@ -339,7 +339,7 @@ class Command(BaseCommand):
                 top_up = size[t.user_id] * (int(need // size[t.user_id]) + 1)
                 running[t.user_id] += top_up
                 ordered.append((Transaction(user_id=t.user_id, kind=K.DEPOSIT, amount=top_up,
-                                            balance_after=running[t.user_id], note="M-Pesa (demo)"),
+                                            balance_after=running[t.user_id], note="Airtel Money (demo)"),
                                 at - timedelta(seconds=30)))
             running[t.user_id] += t.amount
             t.balance_after = running[t.user_id]

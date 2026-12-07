@@ -8,14 +8,14 @@ from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from aviator.models import AviatorBet, GameRound
-from casino.models import CasinoBet
+from casino.models import CasinoBet, game_label
 from sports.models import SportsBet
-from wallet.models import Transaction, Wallet
+from wallet.models import TaxRecord, Transaction, Wallet
 
 K = Transaction.Kind
 ZERO = Decimal("0")
-STAKE_KINDS = [K.AVIATOR_BET, K.SPORTS_BET, K.CASINO_BET]
-RETURN_KINDS = [K.AVIATOR_WIN, K.AVIATOR_REFUND, K.SPORTS_WIN, K.SPORTS_REFUND, K.CASINO_WIN]
+STAKE_KINDS = [K.AVIATOR_BET, K.SPORTS_BET, K.CASINO_BET, K.LIVE_BET]
+RETURN_KINDS = [K.AVIATOR_WIN, K.AVIATOR_REFUND, K.SPORTS_WIN, K.SPORTS_REFUND, K.CASINO_WIN, K.LIVE_WIN, K.LIVE_REFUND]
 
 PERIODS = {"today": "Today", "7d": "7 days", "30d": "30 days", "all": "All time"}
 
@@ -83,7 +83,7 @@ def summary(since):
             players=Count("user", distinct=True)).order_by("-turnover"):
         row["ggr"] = row["turnover"] - row["payouts"]
         row["hold_pct"] = pct(row["ggr"], row["turnover"])
-        row["name"] = CasinoBet.Game(row["game"]).label
+        row["name"] = game_label(row["game"])
         casino_games.append(row)
     cs = {
         "turnover": sum((g["turnover"] for g in casino_games), ZERO),
@@ -96,7 +96,17 @@ def summary(since):
     cs["ggr"] = cs["turnover"] - cs["payouts"]
     cs["hold_pct"] = pct(cs["ggr"], cs["turnover"])
 
+    # live casino (in-house tables + licensed studios) straight from the wallet ledger
+    live_tx = _since(Transaction.objects.filter(kind__in=[K.LIVE_BET, K.LIVE_WIN, K.LIVE_REFUND]), since)
+    lv = live_tx.aggregate(bets=dsum("amount", kind=K.LIVE_BET), refunds=dsum("amount", kind=K.LIVE_REFUND),
+                           payouts=dsum("amount", kind=K.LIVE_WIN), players=Count("user", distinct=True,
+                                                                                    filter=Q(kind=K.LIVE_BET)))
+    lv["turnover"] = -lv["bets"] - lv["refunds"]
+    lv["ggr"] = lv["turnover"] - lv["payouts"]
+    lv["hold_pct"] = pct(lv["ggr"], lv["turnover"])
+
     active_ids = set(_since(AviatorBet.objects.all(), since).values_list("user_id", flat=True).distinct())
+    active_ids |= set(live_tx.filter(kind=K.LIVE_BET).values_list("user_id", flat=True).distinct())
     active_ids |= set(settled_casino.values_list("user_id", flat=True).distinct())
     active_ids |= set(sp_qs.values_list("user_id", flat=True).distinct())
     ten_min_ago = timezone.now() - timedelta(minutes=10)
@@ -106,8 +116,8 @@ def summary(since):
     depositors = _since(Transaction.objects.filter(kind=K.DEPOSIT, status=Transaction.Status.COMPLETED), since) \
         .values("user").distinct().count()
 
-    ggr = av_ggr + sp_ggr + cs["ggr"]
-    turnover = av["turnover"] + sp["stakes"] + cs["turnover"]
+    ggr = av_ggr + sp_ggr + cs["ggr"] + lv["ggr"]
+    turnover = av["turnover"] + sp["stakes"] + cs["turnover"] + lv["turnover"]
     return {
         "users_total": User.objects.count(),
         "users_new": _since(User.objects.all(), since, "date_joined").count(),
@@ -130,8 +140,21 @@ def summary(since):
         "sports": {**sp, "ggr": sp_ggr, "hold_pct": pct(sp_ggr, sp["settled_stakes"]),
                    "open_liability": open_liability},
         "casino": cs,
+        "live": lv,
+        "tax": _tax_summary(since),
         "rounds": {**rounds, "instant_pct": pct(rounds["instant"], rounds["count"])},
     }
+
+
+def _tax_summary(since):
+    live = TaxRecord.objects.filter(voided=False)
+    period = _since(live, since).aggregate(
+        excise=dsum("tax_amount", kind=TaxRecord.Kind.EXCISE), wht=dsum("tax_amount", kind=TaxRecord.Kind.WHT))
+    owed = live.filter(remitted_at__isnull=True).aggregate(
+        excise=dsum("tax_amount", kind=TaxRecord.Kind.EXCISE), wht=dsum("tax_amount", kind=TaxRecord.Kind.WHT),
+        n=Count("id"))
+    return {"excise": period["excise"], "wht": period["wht"], "owed_excise": owed["excise"],
+            "owed_wht": owed["wht"], "owed_total": owed["excise"] + owed["wht"], "owed_n": owed["n"]}
 
 
 def daily_series(days=14):
@@ -238,5 +261,5 @@ def player_stats(user):
     casino = list(CasinoBet.objects.filter(user=user).exclude(status=CasinoBet.Status.ACTIVE).values("game").annotate(
         bets=Count("id"), staked=dsum("amount"), won=dsum("payout"), best=Max("multiplier")).order_by("-staked"))
     for g in casino:
-        g["name"], g["net"] = CasinoBet.Game(g["game"]).label, g["staked"] - g["won"]
+        g["name"], g["net"] = game_label(g["game"]), g["staked"] - g["won"]
     return {"aviator": av, "sports": sp, "casino": casino}

@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from wallet import services as wallet
@@ -35,8 +36,10 @@ def place_bet(user, stake, picks, accept_odds_changes=False) -> SportsBet:
         stake = wallet.money(stake)
     except Exception:
         raise SlipError("Enter a valid stake")
-    if stake < CFG["MIN_STAKE"] or stake > CFG["MAX_STAKE"]:
-        raise SlipError(f"Stake must be between {CFG['MIN_STAKE']} and {CFG['MAX_STAKE']:,}")
+    try:
+        stake = wallet.validate_stake(user, stake, CFG["MIN_STAKE"], CFG["MAX_STAKE"])
+    except wallet.StakeError as exc:
+        raise SlipError(str(exc))
     if not picks:
         raise SlipError("Your betslip is empty")
     if len(picks) > CFG["MAX_SELECTIONS"]:
@@ -75,6 +78,7 @@ def place_bet(user, stake, picks, accept_odds_changes=False) -> SportsBet:
         raise OddsChanged(changed)
     total = total.quantize(Decimal("0.01"))
     potential = min(wallet.money(stake * total), Decimal(CFG["MAX_PAYOUT"]))
+    _check_liability([m for m, *_ in lines], potential)
 
     with transaction.atomic():
         try:
@@ -87,6 +91,19 @@ def place_bet(user, stake, picks, accept_odds_changes=False) -> SportsBet:
             for m, mk, pk, price in lines
         ])
     return bet
+
+
+def match_liability(match) -> Decimal:
+    """Most the house could pay out on open slips that include this match."""
+    return (SportsBet.objects.filter(status=SportsBet.Status.OPEN, selections__match=match)
+            .distinct().aggregate(v=Sum("potential_win"))["v"] or Decimal(0))
+
+
+def _check_liability(matches, potential):
+    limit = Decimal(CFG["MAX_MATCH_LIABILITY"])
+    for match in matches:
+        if match_liability(match) + potential > limit:
+            raise SlipError(f"Betting limit reached for {match} — try a smaller stake or another match")
 
 
 def _settle_slip(bet: SportsBet):

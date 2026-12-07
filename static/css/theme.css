@@ -1,0 +1,91 @@
+/* ==========================================================================
+   NYENYEZI BET — "Copper Night" theme (Zambia)
+   Copper is the accent (Zambia's metal), emerald and red only where they mean something
+   (wins, live, losses). No flag stripes on the UI — the moving background stays as it is.
+   Loaded after main.css and overrides it.
+   ========================================================================== */
+:root {
+    --copper: #EF7D00;
+    --copper-hi: #FFB347;
+    --copper-lo: #9A4410;
+    --emerald: #2DB400;
+    --gold: #FFB347;
+    --gold-2: #EF7D00;
+    --violet: #2DB400;
+    --magenta: #EF7D00;
+    --pink: #FFB347;
+    --flag-h: linear-gradient(90deg, #6e2d0c, #EF7D00 35%, #FFD28A 50%, #EF7D00 65%, #6e2d0c);   /* copper sheen, not a flag */
+    --beads: linear-gradient(90deg, transparent, #EF7D00, transparent);
+    --flag-v: linear-gradient(90deg, #9A4410, #EF7D00 60%, #FFD28A);
+    --font-display: "Bungee", "Outfit", sans-serif;
+}
+
+/* ---------------------------------------------------------------- header & logo */
+.site-header { border-bottom: 0; }
+.site-header::after { height: 2px !important; bottom: -2px !important; background: var(--flag-h) !important; box-shadow: 0 0 18px rgba(239, 125, 0, .55) !important; }
+.logo { gap: 10px; }
+.logo .logo-mark { width: 46px; height: 46px; flex: none; overflow: visible; filter: drop-shadow(0 0 10px rgba(239, 125, 0, .35)); }
+.logo .w1 { color: #fff; text-shadow: none !important; }
+.logo .w2 { color: transparent !important; text-shadow: none !important;
+    background: linear-gradient(100deg, #EF7D00 0%, #FFB347 35%, #fff4dc 48%, #FFB347 60%, #EF7D00 100%);
+    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; animation: lmShine 5s ease-in-out infinite; }
+.lm-star { transform-origin: 32px 32px; animation: lmPulse 3.2s ease-in-out infinite; }
+.lm-tw { transform-box: fill-box; transform-origin: center; animation: lmTwinkle 2.8s ease-in-out infinite; }
+.logo:hover .lm-star { animation-duration: 1.2s; }
+@keyframes lmShine { 0%, 55% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
+@keyframes lmPulse { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.07) rotate(6deg); } }
+@keyframes lmTwinkle { 0%, 100% { opacity: 0; transform: scale(.3); } 40%, 60% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .logo .w2, .lm-star, .lm-tw { animation: none; } .lm-tw { opacity: .8; } }
+@media (max-width: 600px) { .logo .logo-mark { width: 36px; height: 36px; } }
+
+/* ---------------------------------------------------------------- buttons, tabs, chips */
+.btn-gold { background: linear-gradient(160deg, #FFC06B, #EF7D00 50%, #A64A00) !important; color: #1b0d00 !important;
+    box-shadow: 0 6px 22px rgba(239, 125, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .5) !important; border: 0 !important; }
+.btn-gold:hover { filter: brightness(1.08); }
+.btn-magic { background: linear-gradient(160deg, #3CCB1A, #198A00) !important; box-shadow: 0 6px 22px rgba(25, 138, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .35) !important; border: 0 !important; }
+.btn-ghost { border-color: rgba(239, 125, 0, .35); }
+.btn-ghost:hover { border-color: var(--copper); background: rgba(239, 125, 0, .1); }
+.tab.active, .seg button.active, .chip:hover, .chip.active, .main-nav a.active, .sb-tabs a.active, .quickbar a.on {
+    background: linear-gradient(180deg, rgba(239, 125, 0, .95), rgba(166, 74, 0, .95)) !important; color: #fff !important;
+    box-shadow: 0 0 0 1px rgba(255, 179, 71, .55) inset, 0 4px 16px rgba(239, 125, 0, .3) !important; border-color: transparent !important; }
+.main-nav a.active { box-shadow: inset 0 -2px 0 #FFD28A, 0 4px 16px rgba(239, 125, 0, .3) !important; }
+.drawer-menu a.active { background: linear-gradient(90deg, rgba(239, 125, 0, .35), transparent); box-shadow: inset 3px 0 0 var(--copper); }
+.bet-row.won { background: linear-gradient(90deg, rgba(45, 180, 0, .14), transparent); }
+
+/* ---------------------------------------------------------------- titles & banners */
+.page-title { background: linear-gradient(180deg, #fff 30%, #FFD28A 75%, #EF7D00) !important; -webkit-background-clip: text !important; background-clip: text !important;
+    color: transparent !important; -webkit-text-fill-color: transparent !important; filter: none !important; text-shadow: none !important; letter-spacing: .5px; }
+.hero-banner { background: radial-gradient(120% 140% at 85% 20%, rgba(239, 125, 0, .45), transparent 55%), linear-gradient(135deg, #1a120a, #0b0b0b 60%, #0d1a08) !important;
+    border: 1px solid rgba(239, 125, 0, .45) !important; box-shadow: 0 20px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 210, 138, .25) !important; }
+.hero-banner .page-title { background: linear-gradient(180deg, #fff 30%, #FFD28A 75%, #EF7D00) !important; -webkit-background-clip: text !important; background-clip: text !important; }
+.hero-banner::after { opacity: .9; filter: drop-shadow(0 0 30px rgba(239, 125, 0, .45)); }
+.flag-hero { border: 1px solid rgba(239, 125, 0, .45) !important; box-shadow: 0 20px 60px rgba(0, 0, 0, .55) !important;
+    background: radial-gradient(120% 140% at 85% 20%, rgba(239, 125, 0, .4), transparent 55%), linear-gradient(135deg, #1a120a, #0b0b0b 60%, #0d1a08); }
+.flag-hero h1 { text-shadow: 0 4px 24px rgba(0, 0, 0, .8) !important; }
+canvas.waving-flag { display: none !important; }
+.drawer { border-left: 1px solid rgba(239, 125, 0, .4) !important; border-image: none !important; }
+.site-footer::before { height: 2px !important; background: var(--flag-h) !important; }
+.pcard.back { background: repeating-linear-gradient(45deg, #9A4410 0 6px, #EF7D00 6px 12px) !important; border: 3px solid #fff; }
+
+/* ---------------------------------------------------------------- cards & panels: warm glass */
+.card { border-color: rgba(255, 255, 255, .1); }
+.card:hover { border-color: rgba(239, 125, 0, .25); }
+.balance-pill { border-color: rgba(239, 125, 0, .45) !important; }
+.balance-pill strong { color: #fff; }
+.text-gold { color: var(--copper-hi) !important; }
+input.input:focus, .input:focus { border-color: var(--copper) !important; box-shadow: 0 0 0 3px rgba(239, 125, 0, .2) !important; }
+
+/* ---------------------------------------------------------------- Airtel Money pages */
+.pay-card { padding: 28px; }
+.airtel-badge { display: flex; justify-content: center; align-items: baseline; gap: 4px; margin-bottom: 6px; }
+.airtel-mark { font-weight: 900; font-size: 26px; color: #fff; background: #E40000; padding: 2px 12px 4px; border-radius: 10px; letter-spacing: -.5px; }
+.airtel-badge b { font-size: 18px; color: #fff; font-weight: 800; }
+.pay-phone { font-size: 54px; text-align: center; margin: 6px 0; }
+.form-error { padding: 10px 12px; border-radius: 10px; background: rgba(222, 32, 16, .15); border: 1px solid rgba(222, 32, 16, .5); margin-bottom: 12px; font-size: 14px; }
+
+/* ---------------------------------------------------------------- Aviator & misc leftovers from the flag era */
+.progress > div { background: linear-gradient(90deg, #9A4410, #EF7D00 60%, #FFD28A) !important; box-shadow: 0 0 12px rgba(239, 125, 0, .7) !important; }
+.waiting-orb { box-shadow: 0 0 40px rgba(239, 125, 0, .6), 0 0 90px rgba(239, 125, 0, .25) !important; border: 2px solid rgba(255, 210, 138, .8) !important; }
+.waiting-orb::after { border-color: #EF7D00 !important; border-top-color: transparent !important; }
+.card.kpi.hero, .kpi.hero { background: var(--beads) top / 100% 3px no-repeat, linear-gradient(135deg, rgba(239, 125, 0, .35), rgba(20, 20, 20, .8)) !important; border-color: rgba(239, 125, 0, .45) !important; }
+.game-card { border: 1px solid rgba(255, 255, 255, .18) !important; }

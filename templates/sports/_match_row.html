@@ -1,8 +1,9 @@
 {% load odds %}
 {# One match in the list. data-* lets sports-live.js update it in place. #}
-<div class="mrow {% if m.is_suspended %}suspended{% endif %} {% if m.status == 'finished' or m.status == 'cancelled' %}done{% endif %}" data-match="{{ m.id }}" data-home="{{ m.home_team }}" data-away="{{ m.away_team }}" data-live="{{ m.is_live|yesno:'1,0' }}">
+<div class="mrow {% if m.awaiting_result %}awaiting{% elif m.is_suspended %}suspended{% endif %} {% if m.status == 'finished' or m.status == 'cancelled' %}done{% endif %}" data-match="{{ m.id }}" data-home="{{ m.home_team }}" data-away="{{ m.away_team }}" data-live="{{ m.is_live|yesno:'1,0' }}">
     <div class="when" data-role="when">
-        {% if m.is_live %}<span class="fs-live">{% if m.period == 'HT' %}HT{% else %}{{ m.minute }}<i>'</i>{% endif %}</span>
+        {% if m.awaiting_result %}<span class="fs-ft">FT</span>
+        {% elif m.is_live %}<span class="fs-live">{% if m.period == 'HT' %}HT{% else %}{{ m.minute }}<i>'</i>{% endif %}</span>
         {% elif m.status == 'finished' %}<span class="fs-ft">FT</span>
         {% elif m.status == 'cancelled' %}<span class="fs-ft">Postp.</span>
         {% else %}<span class="fs-time">{{ m.kickoff|date:"H:i" }}</span>{% if not hide_date %}<small>{{ m.kickoff|date:"D d.m" }}</small>{% endif %}{% endif %}

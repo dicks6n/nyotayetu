@@ -1,11 +1,10 @@
 /* ==========================================================================
-   Nyota Yetu — full-page animated background (decorative only)
-   Kenyan-flag take on a "live engine" backdrop:
-     · flowing flag ribbons (black / white / red / white / green)
-     · perspective grid rolling toward the viewer
-     · streams of Aviator results scrolling as bars (real round history)
+   Nyenyezi Bet — full-page animated background (decorative only)
+   Zambian-flag take on a "live engine" backdrop:
+     · flowing flag ribbons (green / red / black / orange)
+     · betting props drifting past: Aviator planes, footballs, chips, cards, real multipliers
      · data rain of live scores & odds from the site's own feeds
-     · a constellation ("nyota") of nodes with red/green signals firing through it
+     · a constellation (nyenyezi — stars) of nodes with red/green signals firing through it
      · scan line + HUD readout
    Runs at ~30 fps, pauses when the tab is hidden, respects reduced motion.
    ========================================================================== */
@@ -15,7 +14,7 @@
     if (!cv) return;
     const ctx = cv.getContext("2d");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const C = { black: "0,0,0", white: "255,255,255", red: "187,0,0", redHi: "230,40,40", green: "0,102,0", greenHi: "0,190,80" };
+    const C = { black: "0,0,0", white: "255,255,255", red: "222,32,16", redHi: "240,64,42", green: "25,138,0", greenHi: "60,203,26", orange: "239,125,0" };
     const rgba = (c, a) => `rgba(${c},${a})`;
 
     let W = 0, H = 0, dpr = 1, small = false;
@@ -83,7 +82,7 @@
     // ---------------------------------------------------------------- layers
     function drawFlag(t) {
         // five flowing ribbons in flag order; slow, wide waves across the upper half
-        const bands = [[C.black, 26, 0.55], [C.white, 6, 0.18], [C.red, 22, 0.28], [C.white, 6, 0.18], [C.green, 26, 0.3]];
+        const bands = [[C.green, 26, 0.32], [C.red, 16, 0.3], [C.black, 16, 0.55], [C.orange, 16, 0.3]];
         const base = H * (small ? 0.2 : 0.16), amp = H * 0.06;
         let off = 0;
         bands.forEach(([col, thick, alpha], b) => {
@@ -103,34 +102,94 @@
             ctx.fill();
         });
     }
-    function drawGrid(t) {
-        const horizon = H * 0.62, vx = W / 2;
-        ctx.lineWidth = 1;
-        for (let i = -14; i <= 14; i++) {
-            ctx.strokeStyle = rgba(i % 2 ? C.greenHi : C.redHi, 0.12);
-            ctx.beginPath(); ctx.moveTo(vx, horizon); ctx.lineTo(vx + i * W / 7, H); ctx.stroke();
+    // ---------------------------------------------------------------- betting props drifting past
+    // planes crossing with a red trail, footballs rolling, chips & cards floating up, real multipliers rising
+    let props = [], nextProp = 0;
+    function spawnProp(t) {
+        const kinds = small ? ["plane", "ball", "chip", "mult"] : ["plane", "plane", "ball", "ball", "chip", "chip", "card", "mult", "mult"];
+        const kind = kinds[Math.floor(Math.random() * kinds.length)];
+        const p = { kind, born: t, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.002, s: 1 + Math.random() * 0.7 };
+        if (kind === "plane") {          // low-left to upper-right, like the Aviator curve
+            Object.assign(p, { x: -60, y: H * (0.55 + Math.random() * 0.4), vx: 0.09 + Math.random() * 0.06, vy: -(0.03 + Math.random() * 0.04), trail: [] });
+        } else if (kind === "ball") {    // rolls along the lower part of the screen with a bounce
+            const dir = Math.random() < 0.5 ? 1 : -1;
+            Object.assign(p, { x: dir > 0 ? -40 : W + 40, base: H * (0.72 + Math.random() * 0.22), vx: dir * (0.06 + Math.random() * 0.05), phase: Math.random() * 6 });
+        } else if (kind === "mult") {    // a real recent Aviator result rising and fading
+            const m = bars.length ? bars[Math.floor(Math.random() * bars.length)] : 1 + Math.random() * 9;
+            Object.assign(p, { x: W * (0.05 + Math.random() * 0.9), y: H + 30, vy: -(0.03 + Math.random() * 0.03), text: m.toFixed(2) + "x", big: m >= 2 });
+        } else {                          // chip / card float upward, turning slowly
+            Object.assign(p, { x: W * (0.03 + Math.random() * 0.94), y: H + 40, vx: (Math.random() - 0.5) * 0.02, vy: -(0.025 + Math.random() * 0.035),
+                               suit: ["♥", "♦", "♠", "♣"][Math.floor(Math.random() * 4)], rank: ["A", "K", "Q", "J", "10", "7"][Math.floor(Math.random() * 6)] });
         }
-        const off = (t / 2200) % 1;
-        for (let k = 0; k < 12; k++) {
-            const z = (k + off) / 12, y = horizon + (H - horizon) * z * z;
-            ctx.strokeStyle = rgba(C.greenHi, 0.05 + 0.18 * z);
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-        }
+        props.push(p);
     }
-    function drawBars(t) {
-        // Aviator results as scrolling bars: tall = big multiplier; green ≥ 2x, red < 2x
-        if (bars.length < 5) return;
-        const max = Math.log(Math.max(...bars, 10));
-        [[H * 0.42, 54, 30, 0.22], [H * 0.86, 70, 44, 0.3]].forEach(([cy, bandH, speed, alpha], band) => {
-            const bw = band ? 9 : 7, gap = 4, step = bw + gap, total = bars.length * step;
-            const shift = (t / 1000 * speed) % total;
-            for (let x = -shift, i = 0; x < W + step; x += step, i++) {
-                const v = bars[i % bars.length], h = Math.max(3, Math.log(Math.max(v, 1.01)) / max * bandH);
-                ctx.fillStyle = rgba(v >= 2 ? C.greenHi : C.redHi, alpha);
-                ctx.fillRect(x, cy + bandH / 2 - h, bw, h);
-                ctx.fillStyle = rgba(C.white, alpha * 0.6);
-                ctx.fillRect(x, cy + bandH / 2 - h, bw, 1);
+    function drawPlane(x, y, sc, a) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(-0.35); ctx.scale(sc, sc); ctx.globalAlpha = a;
+        ctx.fillStyle = rgba(C.redHi, 1);
+        ctx.beginPath(); ctx.moveTo(-22, 0); ctx.quadraticCurveTo(0, -7, 22, -2); ctx.quadraticCurveTo(26, 1, 22, 4); ctx.quadraticCurveTo(0, 7, -22, 2); ctx.fill();
+        ctx.fillStyle = rgba(C.white, 1);
+        ctx.beginPath(); ctx.moveTo(-4, 1); ctx.lineTo(8, 1); ctx.lineTo(0, 14); ctx.closePath(); ctx.fill();      // wing
+        ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-26, -10); ctx.lineTo(-16, -1); ctx.closePath(); ctx.fill(); // tail
+        ctx.fillStyle = rgba(C.greenHi, 1); ctx.fillRect(-14, -1, 24, 2);                                          // flag stripe
+        ctx.restore();
+    }
+    function drawBall(x, y, r, rot, a) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = a;
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.28); ctx.fill();
+        ctx.fillStyle = "#111";
+        const patch = (cx, cy, pr) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * 1.2566; ctx.lineTo(cx + Math.cos(an) * pr, cy + Math.sin(an) * pr); } ctx.closePath(); ctx.fill(); };
+        patch(0, 0, r * 0.38);
+        for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * 1.2566; patch(Math.cos(an) * r * 0.88, Math.sin(an) * r * 0.88, r * 0.28); }
+        ctx.restore();
+    }
+    function drawChip(x, y, r, rot, a) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = a;
+        const cols = ["#198A00", "#DE2010", "#EF7D00"];
+        for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? "#fff" : cols[i / 2 % 3 | 0]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, i * 1.047, (i + 1) * 1.047); ctx.fill(); }
+        ctx.fillStyle = "#DE2010"; ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+        ctx.restore();
+    }
+    function drawCard(x, y, sc, rot, a, rank, suit) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.globalAlpha = a;
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-14, -20, 28, 40, 4) : ctx.rect(-14, -20, 28, 40); ctx.fill();
+        ctx.fillStyle = suit === "♥" || suit === "♦" ? "#DE2010" : "#000";
+        ctx.font = "800 11px Outfit, sans-serif"; ctx.fillText(rank, -11, -8);
+        ctx.font = "18px serif"; ctx.textAlign = "center"; ctx.fillText(suit, 0, 12);
+        ctx.restore();
+    }
+    function drawProps(t, dt) {
+        if (!reduced && t > nextProp && props.length < (small ? 7 : 14)) { spawnProp(t); nextProp = t + 600 + Math.random() * 1100; }
+        props = props.filter((p) => {
+            p.rot += p.vr * dt;
+            if (p.kind === "plane") {
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                p.trail.push([p.x, p.y]); if (p.trail.length > 40) p.trail.shift();
+                ctx.lineWidth = 2.5; ctx.strokeStyle = rgba(C.redHi, 0.55); ctx.beginPath();
+                p.trail.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+                drawPlane(p.x, p.y, p.s, 0.8);
+                return p.x < W + 80 && p.y > -80;
             }
+            if (p.kind === "ball") {
+                p.x += p.vx * dt; p.phase += dt * 0.006;
+                const y = p.base - Math.abs(Math.sin(p.phase)) * 38 * p.s;
+                ctx.fillStyle = rgba(C.black, 0.35); ctx.beginPath(); ctx.ellipse(p.x, p.base + 12 * p.s, 10 * p.s, 3, 0, 0, 6.28); ctx.fill();
+                drawBall(p.x, y, 13 * p.s, p.x / (13 * p.s), 0.75);
+                return p.x > -60 && p.x < W + 60;
+            }
+            if (p.kind === "mult") {
+                p.y += p.vy * dt;
+                const life = Math.min(1, (H + 30 - p.y) / (H * 0.25)), fade = Math.max(0, Math.min(1, p.y / (H * 0.35)));
+                ctx.font = `900 ${Math.round((p.big ? 22 : 16) * p.s)}px Outfit, sans-serif`;
+                ctx.fillStyle = rgba(p.big ? C.greenHi : C.white, 0.65 * life * fade);
+                ctx.fillText(p.text, p.x, p.y);
+                return p.y > -30;
+            }
+            p.x += p.vx * dt; p.y += p.vy * dt;
+            const a = 0.75 * Math.max(0, Math.min(1, p.y / (H * 0.3)));
+            if (p.kind === "chip") drawChip(p.x, p.y, 13 * p.s, p.rot, a);
+            else drawCard(p.x, p.y, p.s, p.rot, a, p.rank, p.suit);
+            return p.y > -50;
         });
     }
     function drawRain(dt) {
@@ -210,10 +269,10 @@
         const g = ctx.createLinearGradient(0, y - 60, 0, y);
         g.addColorStop(0, rgba(C.white, 0)); g.addColorStop(1, rgba(C.white, 0.06));
         ctx.fillStyle = g; ctx.fillRect(0, y - 60, W, 60);
-        // the scan line itself carries the flag: red | white | green
+        // the scan line itself carries the flag: red | black | orange
         ctx.fillStyle = rgba(C.redHi, 0.35); ctx.fillRect(0, y, W / 3, 1);
-        ctx.fillStyle = rgba(C.white, 0.35); ctx.fillRect(W / 3, y, W / 3, 1);
-        ctx.fillStyle = rgba(C.greenHi, 0.35); ctx.fillRect(2 * W / 3, y, W / 3, 1);
+        ctx.fillStyle = rgba(C.white, 0.2); ctx.fillRect(W / 3, y, W / 3, 1);
+        ctx.fillStyle = rgba(C.orange, 0.4); ctx.fillRect(2 * W / 3, y, W / 3, 1);
     }
 
     // ---------------------------------------------------------------- HUD (real numbers only)
@@ -238,8 +297,7 @@
         const t = now - t0;
         ctx.clearRect(0, 0, W, H);
         drawFlag(reduced ? 0 : t);
-        drawGrid(reduced ? 0 : t);
-        drawBars(reduced ? 0 : t);
+        drawProps(reduced ? 0 : t, reduced ? 0 : dt);
         drawRain(reduced ? 0 : dt);
         drawNet(reduced ? 0 : t, reduced ? 0 : dt);
         if (!reduced) drawScan(t);

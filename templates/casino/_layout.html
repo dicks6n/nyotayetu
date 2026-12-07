@@ -22,10 +22,10 @@
                 <button type="button" data-amt="double">2×</button>
             </div>
             <div class="chips" style="margin:8px 0 0">
+                <button type="button" class="chip" data-amt="5">5</button>
+                <button type="button" class="chip" data-amt="10">10</button>
                 <button type="button" class="chip" data-amt="50">50</button>
                 <button type="button" class="chip" data-amt="100">100</button>
-                <button type="button" class="chip" data-amt="500">500</button>
-                <button type="button" class="chip" data-amt="1000">1K</button>
             </div>
         </div>
         {% block controls %}{% endblock %}
@@ -58,6 +58,6 @@ window.CASINO = {
     feedUrl: "{% url 'casino:api_feed' %}",
 };
 </script>
-<script src="{% static 'js/casino.js' %}"></script>
+<script src="{% asset 'js/casino.js' %}"></script>
 {% block game_js %}{% endblock %}
 {% endblock %}

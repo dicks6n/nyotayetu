@@ -2,15 +2,13 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 
+from wallet.forms import AirtelNumberField
+
 from .models import Profile
 
 
 class RegisterForm(UserCreationForm):
-    phone = forms.RegexField(
-        regex=r"^(?:\+?254|0)?[17]\d{8}$",
-        error_messages={"invalid": "Enter a valid phone number e.g. 0712345678"},
-        widget=forms.TextInput(attrs={"placeholder": "07XX XXX XXX", "inputmode": "tel"}),
-    )
+    phone = AirtelNumberField(help_text="Used for Airtel Money deposits and withdrawals")
     referral_code = forms.CharField(required=False, max_length=12,
                                     widget=forms.TextInput(attrs={"placeholder": "Optional"}))
     age_confirm = forms.BooleanField(label="I am 18 years or older and accept the terms",
@@ -21,11 +19,7 @@ class RegisterForm(UserCreationForm):
         fields = ("username",)
 
     def clean_phone(self):
-        phone = self.cleaned_data["phone"].replace("+", "")
-        if phone.startswith("0"):
-            phone = "254" + phone[1:]
-        elif not phone.startswith("254"):
-            phone = "254" + phone
+        phone = self.cleaned_data["phone"]
         if Profile.objects.filter(phone=phone).exists():
             raise forms.ValidationError("An account with this phone number already exists.")
         return phone

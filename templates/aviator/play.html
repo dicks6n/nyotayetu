@@ -1,43 +1,15 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Aviator{% endblock %}
+{% block body_class %}page-aviator{% endblock %}
 
 {% block content %}
-{% if request.resolver_match.view_name == 'core:home' %}
-<section class="flag-hero">
-    <canvas class="waving-flag" data-shield="right"></canvas>
-    <div class="inner">
-        <img class="big-logo" src="{% static 'img/nyota-logo.svg' %}" alt="Nyota Yetu shield">
-        <div>
-            <h1>NYOTA YETU</h1>
-            <p>Karibu! Aviator, live football, virtuals &amp; casino — Kenya's star of the game. 🇰🇪</p>
-            <div class="cta">
-                <a class="btn btn-magic" href="#aviator">✈️ Play Aviator</a>
-                <a class="btn btn-gold" href="{% url 'sports:list' %}?tab=live">🔴 Live football</a>
-                <a class="btn btn-ghost" href="{% url 'casino:lobby' %}" style="background:#000">🎰 Casino</a>
-            </div>
-        </div>
-    </div>
-</section>
-{% endif %}
 <div class="aviator-layout" id="aviator">
-    <!-- Live bets column -->
-    <section class="card live-bets" aria-label="Bets">
-        <div class="tabs" id="betTabs">
-            <div class="tab active" data-tab="all">All Bets</div>
-            <div class="tab" data-tab="previous">Previous</div>
-            <div class="tab" data-tab="mine">My Bets</div>
-        </div>
-        <div class="live-summary" id="liveSummary"><span><b id="playersCount">0</b> players</span><span>Total <b id="totalBet">0.00</b> {{ CURRENCY }}</span></div>
-        <div class="bets-scroll">
-            <table class="table">
-                <thead><tr><th>Player</th><th class="num">Bet</th><th class="num">X</th><th class="num">Win</th></tr></thead>
-                <tbody id="betsBody"><tr><td colspan="4" class="empty">Summoning bets…</td></tr></tbody>
-            </table>
-        </div>
-    </section>
-
     <div class="aviator-main">
+        <div class="av-head">
+            <div class="av-title"><span class="av-plane">✈</span>AVIATOR<span class="av-live"><span class="live-dot"></span>LIVE</span></div>
+            <div class="av-online"><b id="onlineCount">0</b> playing</div>
+        </div>
         <div class="history-strip" id="historyStrip" aria-label="Previous rounds"></div>
 
         <!-- Game stage -->
@@ -70,14 +42,14 @@
                     <div class="panel-left">
                         <div class="stepper">
                             <button type="button" data-step="-1" aria-label="Decrease">−</button>
-                            <input type="text" inputmode="decimal" class="amount" value="{% if n == '1' %}10.00{% else %}50.00{% endif %}" aria-label="Bet amount">
+                            <input type="text" inputmode="decimal" class="amount" value="{% if n == '1' %}{{ min_bet|floatformat:2 }}{% else %}10.00{% endif %}" aria-label="Bet amount">
                             <button type="button" data-step="1" aria-label="Increase">+</button>
                         </div>
                         <div class="quick">
+                            <button type="button" data-quick="5">5</button>
+                            <button type="button" data-quick="10">10</button>
+                            <button type="button" data-quick="50">50</button>
                             <button type="button" data-quick="100">100</button>
-                            <button type="button" data-quick="250">250</button>
-                            <button type="button" data-quick="1000">1,000</button>
-                            <button type="button" data-quick="3000">3,000</button>
                         </div>
                     </div>
                     <button type="button" class="action"><span class="label">Bet</span><small class="sub">10.00 {{ CURRENCY }}</small></button>
@@ -93,12 +65,38 @@
             {% endfor %}
         </div>
 
+    </div>
+    <!-- Live bets column -->
+    <section class="card live-bets" id="liveBets" aria-label="Bets">
+        <div class="tabs" id="betTabs">
+            <div class="tab active" data-tab="all">All Bets</div>
+            <div class="tab" data-tab="previous">Previous</div>
+            <div class="tab" data-tab="mine">My Bets</div>
+        </div>
+        <div class="live-summary" id="liveSummary"><span><b id="playersCount">0</b> players</span><span>Total <b id="totalBet">0.00</b> {{ CURRENCY }}</span></div>
+        <div class="bets-scroll">
+            <table class="table">
+                <thead><tr><th>Player</th><th class="num">Bet</th><th class="num">X</th><th class="num">Win</th></tr></thead>
+                <tbody id="betsBody"><tr><td colspan="4" class="empty">Summoning bets…</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+
+    <div class="aviator-extra">
+        <section class="welcome-strip">
+            <img src="{% static 'img/logo.svg' %}" alt="">
+            <div><b>Welcome to {{ SITE_NAME }}</b><span>Aviator · live football · virtuals · casino</span></div>
+            <a class="btn btn-gold btn-sm" href="{% url 'sports:list' %}?status=live">🔴 Live football</a>
+            <a class="btn btn-ghost btn-sm" href="{% url 'casino:lobby' %}">🎰 Casino</a>
+            <a class="btn btn-ghost btn-sm" href="{% url 'live:lobby' %}">🎥 Live Casino</a>
+        </section>
         <!-- More games -->
         <section class="card card-pad">
             <div class="card-title">🎰 More games <a class="sub" href="{% url 'casino:lobby' %}">Casino lobby →</a></div>
             <div class="game-strip">
-                {% for g in CASINO_GAMES %}
-                <a class="game-card" href="{% url g.url %}" style="--h:{{ g.hue }}"><span class="gicon">{{ g.icon }}</span><h3>{{ g.name }}</h3><span class="gtag">{{ g.tag }}</span></a>
+                {% for g in QUICK_GAMES %}
+                <a class="game-card" href="{{ g.href }}" style="--h:{{ g.hue }}"><span class="gicon">{{ g.icon }}</span><h3>{{ g.name }}</h3><span class="gtag">{{ g.tag }}</span></a>
                 {% endfor %}
             </div>
         </section>
@@ -110,7 +108,7 @@
             <div class="mrow head"><span></span><span></span><span>1</span><span>X</span><span>2</span><span class="gap1"></span><span class="ou">Ov 2.5</span><span class="ou">Un 2.5</span><span class="gap2"></span><span class="gg">GG</span><span class="gg">NG</span><span></span></div>
             {% for m in featured_matches %}{% include 'sports/_match_row.html' %}{% endfor %}
             {% else %}
-            <div class="empty">No matches yet. Run <span class="mono">python manage.py seed_matches</span> 🇰🇪</div>
+            <div class="empty">No matches yet. Run <span class="mono">python manage.py seed_matches</span></div>
             {% endif %}
         </section>
     </div>
@@ -129,8 +127,8 @@ window.AVIATOR = {
     minBet: {{ min_bet }},
 };
 </script>
-<script src="{% static 'js/aviator.js' %}"></script>
+<script src="{% asset 'js/aviator.js' %}"></script>
 <script>window.SPORTS = { liveUrl: "{% url 'sports:api_live' %}" };</script>
-<script src="{% static 'js/sports-live.js' %}"></script>
-<script src="{% static 'js/betslip.js' %}"></script>
+<script src="{% asset 'js/sports-live.js' %}"></script>
+<script src="{% asset 'js/betslip.js' %}"></script>
 {% endblock %}

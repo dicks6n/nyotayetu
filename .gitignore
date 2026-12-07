@@ -1,7 +1,18 @@
 # Python
 __pycache__/
 *.pyc
+.venv/
 venv/
 
+# local data — never commit databases, uploads or secrets
+db.sqlite3*
+media/
+.env
+.env.*
+!.env.example
+staticfiles/
 
-
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

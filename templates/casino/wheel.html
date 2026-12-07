@@ -18,7 +18,7 @@
 (function () {
     const C = window.Casino, $ = C.$;
     const TABLES = JSON.parse(document.getElementById("wheelTables").textContent);
-    const COLORS = { t0: "#1c1c1c", t1: "#ffffff", t2: "#00a046", t3: "#BB0000", t4: "#00e05a" };
+    const COLORS = { t0: "#1c1c1c", t1: "#ffffff", t2: "#2DB400", t3: "#DE2010", t4: "#00e05a" };
     const canvas = $("#wheel"), ctx = canvas.getContext("2d");
     let risk = "medium", rot = 0, spinning = false, highlight = -1;
     const segs = () => TABLES[risk];
@@ -37,7 +37,7 @@
         ctx.clearRect(0, 0, size, size);
         // outer glow ring
         ctx.beginPath(); ctx.arc(r, r, r - 2, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(255, 255, 255,.5)"; ctx.lineWidth = 3; ctx.shadowColor = "#e01e1e"; ctx.shadowBlur = 25; ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255, 255, 255,.5)"; ctx.lineWidth = 3; ctx.shadowColor = "#F0402A"; ctx.shadowBlur = 25; ctx.stroke(); ctx.shadowBlur = 0;
         list.forEach((m, i) => {
             const a0 = -Math.PI / 2 + i * seg + rot;
             ctx.beginPath(); ctx.moveTo(r, r); ctx.arc(r, r, r - 8, a0, a0 + seg); ctx.closePath();

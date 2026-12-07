@@ -101,7 +101,7 @@ class SlipTests(TestCase):
         self.m1.save()
         picks = [("dc", "1X"), ("dnb", "1"), ("ou_2.5", "over"), ("btts", "yes"), ("ht_1x2", "X"),
                  ("htft", "X/1"), ("cs", "2-1"), ("oe", "odd"), ("home_ou_1.5", "over"), ("away_ou_0.5", "over")]
-        bets = [services.place_bet(self.user, 10, [{"match_id": self.m1.id, "market": mk, "pick": pk}])
+        bets = [services.place_bet(self.user, 20, [{"match_id": self.m1.id, "market": mk, "pick": pk}])
                 for mk, pk in picks]
         self.m1.ht_home, self.m1.ht_away = 0, 0
         self.finish(self.m1, 2, 1)
@@ -242,7 +242,9 @@ class FlashscoreBoardTests(TestCase):
                                  kickoff=timezone.now() - timedelta(minutes=130), home_odds=2, draw_odds=3, away_odds=4)
         live.tick(force=True)
         m.refresh_from_db()
-        assert m.status == Match.Status.LIVE and m.minute == 90 and m.is_suspended   # no invented result
+        # no invented result: it waits at full time with no markets, and isn't counted as live
+        assert m.status == Match.Status.LIVE and m.minute == 90 and m.awaiting_result and m.odds == {}
+        assert not Match.objects.live().filter(pk=m.pk).exists()
 
 
 class FeedLeagueConfigTests(TestCase):
@@ -250,11 +252,11 @@ class FeedLeagueConfigTests(TestCase):
         from .providers import api_football as feed
         with self.settings(FOOTBALL_API={**settings.FOOTBALL_API, "LEAGUES": ""}):
             feed.CFG = settings.FOOTBALL_API
-            assert 276 in feed.league_ids() and 39 in feed.league_ids() and len(feed.league_ids()) >= 40
+            assert 39 in feed.league_ids() and None not in feed.league_ids() and len(feed.league_ids()) >= 40
         with self.settings(FOOTBALL_API={**settings.FOOTBALL_API, "LEAGUES": "all"}):
             feed.CFG = settings.FOOTBALL_API
             assert feed.league_ids() is None
-        with self.settings(FOOTBALL_API={**settings.FOOTBALL_API, "LEAGUES": "39, 276"}):
+        with self.settings(FOOTBALL_API={**settings.FOOTBALL_API, "LEAGUES": "39, 140"}):
             feed.CFG = settings.FOOTBALL_API
-            assert feed.league_ids() == {39, 276}
+            assert feed.league_ids() == {39, 140}
         feed.CFG = settings.FOOTBALL_API

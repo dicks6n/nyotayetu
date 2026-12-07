@@ -34,7 +34,7 @@
             <a href="?tab=virtual" class="fs-virtual">⚡ Virtual <span class="n">{{ counts.virtual }}</span></a>
             <form class="fs-search" method="get">
                 <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="status" value="{{ status }}">
-                <input class="input" type="search" name="q" value="{{ q }}" placeholder="Tafuta timu / league…">
+                <input class="input" type="search" name="q" value="{{ q }}" placeholder="Search team / league…">
             </form>
         </div>
         {% else %}
@@ -71,6 +71,6 @@
 {% endblock %}
 {% block extra_js %}
 <script>window.SPORTS = { liveUrl: "{% url 'sports:api_live' %}" };</script>
-<script src="{% static 'js/sports-live.js' %}"></script>
-<script src="{% static 'js/betslip.js' %}"></script>
+<script src="{% asset 'js/sports-live.js' %}"></script>
+<script src="{% asset 'js/betslip.js' %}"></script>
 {% endblock %}

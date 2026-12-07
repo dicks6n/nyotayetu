@@ -35,6 +35,7 @@
         if (fab) { fab.classList.toggle("show", picks.length > 0); document.getElementById("slipFabCount").textContent = picks.length; }
         const tog = document.getElementById("slipToggleCount");
         if (tog) tog.textContent = picks.length;
+        document.getElementById("slipToggle")?.classList.toggle("has-picks", picks.length > 0);
     }
 
     function notice(msg) {
@@ -55,7 +56,7 @@
                 <div class="mk">${esc(p.mlabel)}</div>
                 <div class="teams">${esc(p.home)} vs ${esc(p.away)}</div>
                 <button class="remove" data-i="${i}" aria-label="Remove">&times;</button>
-            </div>`).join("") : `<div class="empty">🇰🇪 Tap any odds to add a pick</div>`;
+            </div>`).join("") : `<div class="empty">✦ Tap any odds to add a pick</div>`;
         const odds = picks.length ? totalOdds() : 0;
         slipEl.querySelector("#totalOdds").textContent = odds ? odds.toFixed(2) : "—";
         slipEl.querySelector("#potentialWin").textContent = `${fmt(stake * odds)} ${CUR}`;
@@ -118,7 +119,7 @@
                     stake: slipEl.querySelector("#stake").value, accept_changes: accept,
                     selections: picks.map(({ match_id, market, pick, odds }) => ({ match_id, market, pick, odds })),
                 });
-                toast(`🎫 Bet ${res.code} placed! Potential win ${fmt(res.potential_win)} ${CUR} 🇰🇪`, "win", 5000);
+                toast(`🎫 Bet ${res.code} placed! Potential win ${fmt(res.potential_win)} ${CUR}` + " ✦", "win", 5000);
                 setBalance(res.balance);
                 picks = []; save(); notice("");
             } catch (err) {

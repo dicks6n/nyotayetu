@@ -26,4 +26,10 @@ urlpatterns = [
     path("api/mines/cashout/", views.api_mines_cashout, name="api_mines_cashout"),
     path("api/mines/state/", views.api_mines_state, name="api_mines_state"),
     path("api/feed/", views.api_feed, name="api_feed"),
+    path("play/<slug:slug>/", views.arcade_page, name="play"),
+    path("api/x/<slug:slug>/play/", views.api_arcade_play, name="api_x_play"),
+    path("api/x/<slug:slug>/start/", views.api_arcade_start, name="api_x_start"),
+    path("api/x/<slug:slug>/act/", views.api_arcade_act, name="api_x_act"),
+    path("api/x/<slug:slug>/cashout/", views.api_arcade_cashout, name="api_x_cashout"),
+    path("api/x/<slug:slug>/state/", views.api_arcade_state, name="api_x_state"),
 ]

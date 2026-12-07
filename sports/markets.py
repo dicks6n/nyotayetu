@@ -231,6 +231,8 @@ def grouped(odds: dict, home: str, away: str) -> list:
     groups = {g: [] for g in GROUP_ORDER}
     for key, (group, label, picks) in MARKETS.items():
         row = odds.get(key)
+        if not row:          # closed / settled markets aren't shown
+            continue
         groups[group].append((key, label.format(home=home, away=away),
                               [(p, pl.format(home=home, away=away), (row or {}).get(p)) for p, pl in picks]))
     return [(g, ms) for g, ms in groups.items() if ms]

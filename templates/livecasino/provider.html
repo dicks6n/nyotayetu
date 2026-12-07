@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}{{ t.name }} · Live casino{% endblock %}
+{% block body_class %}page-live{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+    <a class="btn btn-ghost btn-sm" href="{% url 'live:lobby' %}">← Lobby</a>
+    <b>{{ t.name }}</b><span class="muted">· {{ t.provider.name }} live studio</span>
+</div>
+<iframe src="{{ url }}" title="{{ t.name }}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen
+        style="width:100%;height:min(80vh,820px);border:0;border-radius:18px;background:#000"></iframe>
+{% endblock %}

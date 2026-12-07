@@ -37,10 +37,10 @@
     function paint(skipInputs) {
         const s = $("#slider");
         s.value = target;
-        const g = "#00a046", r = "#e01e1e", p = target + "%";
+        const g = "#2DB400", r = "#F0402A", p = target + "%";
         $("#fill").style.background = over
             ? `linear-gradient(90deg, ${r} ${p}, ${g} ${p})` : `linear-gradient(90deg, ${g} ${p}, ${r} ${p})`;
-        $("#fill").style.boxShadow = "0 0 20px rgba(0, 160, 70,.4)";
+        $("#fill").style.boxShadow = "0 0 20px rgba(45, 180, 0,.4)";
         $("#dirLbl").textContent = over ? "Roll over" : "Roll under";
         $("#dirBtn").textContent = target.toFixed(2) + " ⇅";
         if (!skipInputs) { $("#multIn").value = mult().toFixed(4); $("#chanceIn").value = chance().toFixed(2); }

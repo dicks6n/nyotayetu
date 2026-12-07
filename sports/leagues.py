@@ -2,21 +2,22 @@
 Catalogue of common football competitions.
 
 `api_id` is API-Football's league id (check them in your API-Football dashboard; the feed only
-imports leagues listed here unless FOOTBALL_LEAGUES=all). `priority` orders the list like
-Flashscore's pinned leagues — Kenya first, then the big European competitions. `teams` are used
-only by the demo seeder for local development.
+imports leagues listed here unless FOOTBALL_LEAGUES=all). Entries with `api_id: None` are matched by
+country instead, so every competition from that country is imported (used for Zambia, whose ids you
+don't need to look up). `priority` orders the list like Flashscore's pinned leagues — Zambia first,
+then the big European competitions. `teams` are used only by the demo seeder for local development.
 """
 
 LEAGUES = [
-    # --- Kenya & Africa
-    {"api_id": 276, "country": "Kenya", "flag": "🇰🇪", "name": "Premier League", "priority": 1,
-     "teams": ["Gor Mahia", "AFC Leopards", "Tusker", "Kakamega Homeboyz", "Shabana", "Police FC", "Bandari",
-               "KCB", "Ulinzi Stars", "Kariobangi Sharks", "Nairobi City Stars", "Posta Rangers"]},
+    # --- Zambia & Africa
+    {"api_id": None, "country": "Zambia", "flag": "🇿🇲", "name": "Super League", "priority": 1,
+     "teams": ["ZESCO United", "Power Dynamos", "Nkana", "Zanaco", "Green Buffaloes", "Red Arrows", "Forest Rangers",
+               "Napsa Stars", "Kabwe Warriors", "Nkwazi", "Mufulira Wanderers", "Prison Leopards"]},
     {"api_id": 12, "country": "Africa", "flag": "🌍", "name": "CAF Champions League", "priority": 20,
      "teams": ["Al Ahly", "Wydad Casablanca", "Mamelodi Sundowns", "Esperance Tunis", "Simba SC", "Young Africans",
                "TP Mazembe", "Zamalek"]},
     {"api_id": 6, "country": "Africa", "flag": "🌍", "name": "Africa Cup of Nations", "priority": 21,
-     "teams": ["Kenya", "Nigeria", "Senegal", "Morocco", "Egypt", "Ivory Coast", "Ghana", "Cameroon"]},
+     "teams": ["Zambia", "Nigeria", "Senegal", "Morocco", "Egypt", "Ivory Coast", "Ghana", "Cameroon"]},
     {"api_id": 233, "country": "Egypt", "flag": "🇪🇬", "name": "Premier League", "priority": 40,
      "teams": ["Al Ahly", "Zamalek", "Pyramids", "Al Masry", "Ismaily", "Future FC"]},
     {"api_id": 288, "country": "South Africa", "flag": "🇿🇦", "name": "Premiership", "priority": 41,
@@ -94,13 +95,19 @@ LEAGUES = [
     {"api_id": 1, "country": "World", "flag": "🌐", "name": "World Cup", "priority": 10,
      "teams": ["Brazil", "Argentina", "France", "England", "Spain", "Germany", "Portugal", "Morocco"]},
     {"api_id": 29, "country": "World", "flag": "🌐", "name": "World Cup Qualification Africa", "priority": 26,
-     "teams": ["Kenya", "Uganda", "Tanzania", "Nigeria", "Ghana", "Senegal", "Egypt", "Ivory Coast"]},
+     "teams": ["Zambia", "Malawi", "Zimbabwe", "Nigeria", "Ghana", "Senegal", "Egypt", "Ivory Coast"]},
     {"api_id": 10, "country": "World", "flag": "🌐", "name": "Friendlies", "priority": 44,
-     "teams": ["Kenya", "Rwanda", "Ethiopia", "Burundi", "South Sudan", "Uganda"]},
+     "teams": ["Zambia", "Botswana", "Namibia", "Malawi", "Zimbabwe", "Mozambique"]},
 ]
 
-BY_API_ID = {lg["api_id"]: lg for lg in LEAGUES}
+BY_API_ID = {lg["api_id"]: lg for lg in LEAGUES if lg["api_id"] is not None}
+WHOLE_COUNTRIES = {lg["country"]: lg for lg in LEAGUES if lg["api_id"] is None}
 
 
 def default_ids():
-    return [lg["api_id"] for lg in LEAGUES]
+    return [lg["api_id"] for lg in LEAGUES if lg["api_id"] is not None]
+
+
+def known(info) -> dict:
+    """Catalogue entry for an API-Football league object (by id, else by whole-country entry)."""
+    return BY_API_ID.get(info.get("id")) or WHOLE_COUNTRIES.get(info.get("country") or "", {})

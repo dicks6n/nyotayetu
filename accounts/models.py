@@ -19,6 +19,8 @@ class Profile(models.Model):
     )
     referral_rewarded = models.BooleanField(default=False)
     sound_enabled = models.BooleanField(default=True)
+    max_stake = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                    help_text="Risk team: cap this player's stake on every product (blank = normal limits)")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

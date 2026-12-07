@@ -24,7 +24,8 @@ class MatchQuerySet(models.QuerySet):
         return self.filter(status=Match.Status.UPCOMING, kickoff__gt=timezone.now()).order_by("kickoff")
 
     def live(self):
-        return self.filter(status=Match.Status.LIVE).order_by("kickoff")
+        """In play — not matches that reached 90' and are waiting for staff to enter the result."""
+        return self.filter(status=Match.Status.LIVE).exclude(period="FT").order_by("kickoff")
 
 
 class Match(models.Model):
@@ -83,6 +84,11 @@ class Match(models.Model):
     @property
     def is_live(self):
         return self.status == self.Status.LIVE
+
+    @property
+    def awaiting_result(self):
+        """Clock has run out but the official result hasn't been entered yet (no betting)."""
+        return self.status == self.Status.LIVE and self.period == "FT"
 
     @property
     def is_suspended(self):

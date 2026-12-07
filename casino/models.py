@@ -5,6 +5,8 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 
+from . import arcade
+
 
 def new_server_seed():
     return secrets.token_hex(32)
@@ -53,7 +55,7 @@ class CasinoBet(models.Model):
         LOST = "lost", "Lost"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="casino_bets")
-    game = models.CharField(max_length=10, choices=Game.choices)
+    game = models.CharField(max_length=24, choices=Game.choices + arcade.CHOICES)
     seed_pair = models.ForeignKey(SeedPair, on_delete=models.CASCADE, related_name="bets")
     nonce = models.PositiveIntegerField()
     amount = models.DecimalField(max_digits=12, decimal_places=2)
@@ -70,3 +72,7 @@ class CasinoBet(models.Model):
 
     def __str__(self):
         return f"{self.get_game_display()} {self.amount} by {self.user}"
+
+
+def game_label(slug):
+    return dict(CasinoBet._meta.get_field("game").choices).get(slug, slug)
