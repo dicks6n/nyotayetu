@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from wallet import services as wallet
@@ -13,6 +13,7 @@ from . import engine
 from .models import AviatorBet, GameRound
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class EngineTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("pilot", password="x")

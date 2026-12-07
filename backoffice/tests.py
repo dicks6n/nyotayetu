@@ -11,6 +11,7 @@ from wallet.models import Transaction
 from . import analytics
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class BackofficeTests(TestCase):
     def setUp(self):
         self.staff = User.objects.create_user("boss", password="x", is_staff=True)

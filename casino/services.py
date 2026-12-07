@@ -71,7 +71,7 @@ def _settle(bet: CasinoBet, multiplier: Decimal, payout: Decimal | None = None):
         payout = wallet.money(bet.amount * multiplier)
     else:
         multiplier = (payout / bet.amount).quantize(Decimal("0.0001"))
-    payout = min(payout, Decimal(CFG["MAX_WIN"]))
+    payout = min(payout, wallet.cap(bet.user, CFG["MAX_WIN"]))
     bet.multiplier, bet.payout = multiplier, payout
     bet.status = CasinoBet.Status.WON if multiplier >= 1 else CasinoBet.Status.LOST
     if payout > 0:

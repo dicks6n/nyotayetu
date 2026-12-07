@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nyenyezi Bet">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nyota Yetu">
   <defs>
-    <radialGradient id="lmBg" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#1d2a14"/><stop offset=".7" stop-color="#0b0f08"/><stop offset="1" stop-color="#050505"/></radialGradient>
-    <linearGradient id="lmRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd28a"/><stop offset=".45" stop-color="#EF7D00"/><stop offset="1" stop-color="#7a3210"/></linearGradient>
-    <linearGradient id="lmCopperHi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1d6"/><stop offset=".6" stop-color="#ffb347"/><stop offset="1" stop-color="#EF7D00"/></linearGradient>
-    <linearGradient id="lmCopperLo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF7D00"/><stop offset="1" stop-color="#8a3b12"/></linearGradient>
+    <radialGradient id="lmBg" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#0d3a4f"/><stop offset=".7" stop-color="#071a17"/><stop offset="1" stop-color="#030806"/></radialGradient>
+    <linearGradient id="lmRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1EB4E6"/><stop offset=".35" stop-color="#FFD23F"/><stop offset=".7" stop-color="#F28C28"/><stop offset="1" stop-color="#E2233B"/></linearGradient>
+    <linearGradient id="lmCopperHi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbe8"/><stop offset=".55" stop-color="#FFD23F"/><stop offset="1" stop-color="#F28C28"/></linearGradient>
+    <linearGradient id="lmCopperLo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F28C28"/><stop offset="1" stop-color="#E2233B"/></linearGradient>
     <filter id="lmGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
   <circle cx="32" cy="32" r="29" fill="url(#lmBg)"/>

@@ -86,27 +86,30 @@ class TaxRecord(models.Model):
 
 
 class MobilePayment(models.Model):
-    """One Airtel Money request (deposit = collection, withdrawal = disbursement). `reference` is the
-    transaction id we send to Airtel, so callbacks and status checks find it again."""
+    """One mobile-money request: M-Pesa (Kenya) or Airtel Money (Tanzania, Zambia). Deposit = collection,
+    withdrawal = payout. `reference` is our id; M-Pesa callbacks are matched on `checkout_id`."""
     class Direction(models.TextChoices):
         DEPOSIT = "deposit", "Deposit"
         WITHDRAWAL = "withdrawal", "Withdrawal"
 
     class Status(models.TextChoices):
-        PENDING = "pending", "Waiting for Airtel"
+        PENDING = "pending", "Waiting for the network"
         APPROVAL = "approval", "Needs staff approval"
         SUCCESS = "success", "Completed"
         FAILED = "failed", "Failed"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="mobile_payments")
     direction = models.CharField(max_length=10, choices=Direction.choices)
-    provider = models.CharField(max_length=12, default="airtel")
+    provider = models.CharField(max_length=12, default="airtel", help_text="mpesa | airtel | manual")
+    country = models.CharField(max_length=2, default="ZM")
+    method = models.CharField(max_length=20, default="airtel_zm", help_text="Payment method key, see core/countries.py")
     msisdn = models.CharField(max_length=15)
     amount = models.DecimalField(max_digits=12, decimal_places=2, help_text="Deposit: what the player pays. "
                                                                              "Withdrawal: what is sent to their phone.")
     reference = models.CharField(max_length=40, unique=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
-    provider_ref = models.CharField(max_length=64, blank=True, help_text="Airtel Money transaction id")
+    provider_ref = models.CharField(max_length=64, blank=True, help_text="Airtel Money id / M-Pesa receipt")
+    checkout_id = models.CharField(max_length=64, blank=True, db_index=True, help_text="M-Pesa CheckoutRequestID")
     message = models.CharField(max_length=255, blank=True)
     transaction = models.ForeignKey(Transaction, null=True, blank=True, on_delete=models.PROTECT,
                                     related_name="mobile_payments")

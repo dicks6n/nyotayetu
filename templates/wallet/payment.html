@@ -3,12 +3,12 @@
 {% block content %}
 <div class="form-wrap">
     <div class="card card-pad pay-card" id="pay" data-url="{% url 'wallet:payment_status' mp.reference %}" data-status="{{ mp.status }}">
-        <div class="airtel-badge"><span class="airtel-mark">airtel</span><b>money</b></div>
+        <div class="pay-flag">{{ method }}</div>
         <div class="pay-state" data-show="pending">
             <div class="pay-phone">📱</div>
             <h1 class="page-title" style="text-align:center">Check your phone</h1>
-            <p class="page-sub" style="text-align:center">Enter your Airtel Money PIN on <b>{{ number }}</b> to pay <b>{{ CURRENCY }} {{ mp.amount|floatformat:2 }}</b>.</p>
-            <p class="muted small" style="text-align:center">No prompt? Dial *115# to approve pending payments. This page updates by itself.</p>
+            <p class="page-sub" style="text-align:center">Enter your {{ method }} PIN on <b>{{ number }}</b> to pay <b>{{ CURRENCY }} {{ mp.amount|floatformat:2 }}</b>.</p>
+            <p class="muted small" style="text-align:center">No prompt after a minute? Check your phone is on and has network, then try again. This page updates by itself.</p>
         </div>
         <div class="pay-state" data-show="success" hidden>
             <div class="pay-phone">✅</div>

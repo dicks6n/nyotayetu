@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nyenyezi Bet Aviator client
+   Nyota Yetu Aviator client
    The server is the source of truth (round timing, crash point, settlement).
    This script syncs with /aviator/api/state/, animates the flight locally from the
    server's take-off timestamp, and drives the two bet panels.
@@ -97,18 +97,18 @@
  <clipPath id="body"><path d="M10 30 C20 21 70 17 97 23 C108 26 109 35 97 37 C70 43 22 40 10 30 Z"/></clipPath>
  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
 </defs>
-<path d="M16 29 L5 7 L19 7 L33 25 Z" fill="#DE2010" stroke="#fff" stroke-width="1.4"/>
+<path d="M16 29 L5 7 L19 7 L33 25 Z" fill="#E2233B" stroke="#fff" stroke-width="1.4"/>
 <path d="M9 12 L14 12 M8 17 L17 17" stroke="#EF7D00" stroke-width="2"/>
-<path d="M6 27 L22 27 L22 33 L4 33 Z" fill="#198A00" stroke="#fff" stroke-width="1"/>
+<path d="M6 27 L22 27 L22 33 L4 33 Z" fill="#1EB4E6" stroke="#fff" stroke-width="1"/>
 <g clip-path="url(#body)">
-  <rect x="0" y="15" width="120" height="30" fill="#198A00"/>
-  <rect x="18" y="15" width="7" height="30" fill="#DE2010"/><rect x="25" y="15" width="7" height="30" fill="#000"/><rect x="32" y="15" width="7" height="30" fill="#EF7D00"/>
+  <rect x="0" y="15" width="120" height="30" fill="#0f2a36"/>
+  <rect x="14" y="15" width="6" height="30" fill="#1EB4E6"/><rect x="20" y="15" width="6" height="30" fill="#FFD23F"/><rect x="26" y="15" width="6" height="30" fill="#F28C28"/><rect x="32" y="15" width="6" height="30" fill="#E2233B"/>
   <rect x="0" y="15" width="120" height="30" fill="url(#sheen)"/>
 </g>
 <path d="M10 30 C20 21 70 17 97 23 C108 26 109 35 97 37 C70 43 22 40 10 30 Z" fill="none" stroke="#fff" stroke-width="1.6"/>
 <path d="M66 22 C71 12 84 12 89 23 Z" fill="#e8f7ff" stroke="#fff" stroke-width="1"/>
-<path d="M44 32 L72 32 L60 54 L47 54 Z" fill="#198A00" stroke="#fff" stroke-width="1.4"/>
-<path d="M49 26 L67 25 L61 9 L53 9 Z" fill="#DE2010" stroke="#fff" stroke-width="1.2"/>
+<path d="M44 32 L72 32 L60 54 L47 54 Z" fill="#F28C28" stroke="#fff" stroke-width="1.4"/>
+<path d="M49 26 L67 25 L61 9 L53 9 Z" fill="#1EB4E6" stroke="#fff" stroke-width="1.2"/>
 <path d="M57 13l1.3 2.8 3 .3-2.3 2 .7 3-2.7-1.6-2.7 1.6.7-3-2.3-2 3-.3z" fill="#fff"/>
 <circle cx="103" cy="30" r="5.5" fill="#fff"/><circle cx="103" cy="30" r="2.3" fill="#000"/>
 </svg>`);
@@ -367,7 +367,7 @@
         const h = hueOf(b.player);
         return `<tr class="bet-row ${won ? "won" : ""} ${b.mine ? "mine" : ""}">
             <td><span class="mini-avatar" style="background:${h};box-shadow:0 0 0 1px #fff">${esc(b.player[0].toUpperCase())}</span>${esc(b.player)}</td>
-            <td class="num">${fmt(b.amount)}</td>
+            <td class="num">${fmt(b.amount)}${b.cur && b.cur !== CUR ? ` <small class="muted">${b.cur}</small>` : ""}</td>
             <td class="num">${won ? `<span class="xbadge">${Number(b.cashed_out_at).toFixed(2)}x</span>` : (b.crash_point ? `<span class="muted">${Number(b.crash_point).toFixed(2)}x</span>` : "")}</td>
             <td class="num">${won ? fmt(b.payout) : (b.status === "lost" ? '<span class="text-red">0.00</span>' : "")}</td>
         </tr>`;

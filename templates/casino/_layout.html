@@ -17,15 +17,15 @@
         <div>
             <div class="lbl"><span>Bet amount</span><span>{{ CURRENCY }}</span></div>
             <div class="amount-row">
-                <input class="input" id="amount" inputmode="decimal" value="{{ cfg.MIN_BET|floatformat:2 }}" aria-label="Bet amount">
+                <input class="input" id="amount" inputmode="decimal" value="{{ cfg.MIN_BET|scale:SCALE|floatformat:2 }}" aria-label="Bet amount">
                 <button type="button" data-amt="half">½</button>
                 <button type="button" data-amt="double">2×</button>
             </div>
             <div class="chips" style="margin:8px 0 0">
-                <button type="button" class="chip" data-amt="5">5</button>
-                <button type="button" class="chip" data-amt="10">10</button>
-                <button type="button" class="chip" data-amt="50">50</button>
-                <button type="button" class="chip" data-amt="100">100</button>
+                <button type="button" class="chip" data-amt="{{ 5|scale:SCALE|floatformat:0 }}">{{ 5|scale:SCALE|floatformat:0 }}</button>
+                <button type="button" class="chip" data-amt="{{ 10|scale:SCALE|floatformat:0 }}">{{ 10|scale:SCALE|floatformat:0 }}</button>
+                <button type="button" class="chip" data-amt="{{ 50|scale:SCALE|floatformat:0 }}">{{ 50|scale:SCALE|floatformat:0 }}</button>
+                <button type="button" class="chip" data-amt="{{ 100|scale:SCALE|floatformat:0 }}">{{ 100|scale:SCALE|floatformat:0 }}</button>
             </div>
         </div>
         {% block controls %}{% endblock %}
@@ -54,7 +54,7 @@
 {% block extra_js %}
 <script>
 window.CASINO = {
-    game: "{{ game.slug }}", minBet: {{ cfg.MIN_BET }}, maxBet: {{ cfg.MAX_BET }},
+    game: "{{ game.slug }}", minBet: {{ cfg.MIN_BET|scale:SCALE|floatformat:2 }}, maxBet: {{ cfg.MAX_BET|scale:SCALE|floatformat:2 }},
     feedUrl: "{% url 'casino:api_feed' %}",
 };
 </script>

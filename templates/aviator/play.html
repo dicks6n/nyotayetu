@@ -42,14 +42,14 @@
                     <div class="panel-left">
                         <div class="stepper">
                             <button type="button" data-step="-1" aria-label="Decrease">−</button>
-                            <input type="text" inputmode="decimal" class="amount" value="{% if n == '1' %}{{ min_bet|floatformat:2 }}{% else %}10.00{% endif %}" aria-label="Bet amount">
+                            <input type="text" inputmode="decimal" class="amount" value="{% if n == '1' %}{{ min_bet|floatformat:2 }}{% else %}{{ 10|scale:SCALE|floatformat:2 }}{% endif %}" aria-label="Bet amount">
                             <button type="button" data-step="1" aria-label="Increase">+</button>
                         </div>
                         <div class="quick">
-                            <button type="button" data-quick="5">5</button>
-                            <button type="button" data-quick="10">10</button>
-                            <button type="button" data-quick="50">50</button>
-                            <button type="button" data-quick="100">100</button>
+                            <button type="button" data-quick="{{ 5|scale:SCALE|floatformat:0 }}">{{ 5|scale:SCALE|floatformat:0 }}</button>
+                            <button type="button" data-quick="{{ 10|scale:SCALE|floatformat:0 }}">{{ 10|scale:SCALE|floatformat:0 }}</button>
+                            <button type="button" data-quick="{{ 50|scale:SCALE|floatformat:0 }}">{{ 50|scale:SCALE|floatformat:0 }}</button>
+                            <button type="button" data-quick="{{ 100|scale:SCALE|floatformat:0 }}">{{ 100|scale:SCALE|floatformat:0 }}</button>
                         </div>
                     </div>
                     <button type="button" class="action"><span class="label">Bet</span><small class="sub">10.00 {{ CURRENCY }}</small></button>

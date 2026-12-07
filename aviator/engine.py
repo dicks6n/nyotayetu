@@ -23,6 +23,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from core import countries
 from wallet import services as wallet
 from wallet.models import Transaction
 
@@ -107,7 +108,7 @@ def current_round() -> GameRound:
 
 def _win(bet, multiplier) -> bool:
     """Atomically mark an active bet as won and pay it. Returns False if already settled."""
-    payout = min(wallet.money(bet.amount * multiplier), Decimal(CFG["MAX_WIN"]))
+    payout = min(wallet.money(bet.amount * multiplier), wallet.cap(bet.user, CFG["MAX_WIN"]))
     with transaction.atomic():
         updated = AviatorBet.objects.filter(pk=bet.pk, status=AviatorBet.Status.ACTIVE).update(
             status=AviatorBet.Status.WON, cashed_out_at=multiplier, payout=payout,
@@ -224,6 +225,7 @@ def serialize_bet(bet, viewer=None):
         "mine": bool(viewer and bet.user_id == viewer.id),
         "panel": bet.panel,
         "amount": str(bet.amount),
+        "cur": countries.for_user(bet.user).currency,      # Aviator rounds are shared by all three countries
         "auto_cashout": str(bet.auto_cashout) if bet.auto_cashout else None,
         "cashed_out_at": str(bet.cashed_out_at) if bet.cashed_out_at else None,
         "payout": str(bet.payout),
@@ -239,7 +241,7 @@ def game_state(user=None) -> dict:
     ms = lambda dt: int(dt.timestamp() * 1000)  # noqa: E731
 
     bets = list(game_round.bets.exclude(status=AviatorBet.Status.CANCELLED)
-                .select_related("user").order_by("-amount")[:60])
+                .select_related("user__profile").order_by("-amount")[:60])
     history = GameRound.objects.filter(crashes_at__lte=now).order_by("-sequence").values_list(
         "sequence", "crash_point")[:30]
 
@@ -262,7 +264,9 @@ def game_state(user=None) -> dict:
         "bets": [serialize_bet(b, user) for b in bets],
         "stats": {
             "players": game_round.bets.exclude(status=AviatorBet.Status.CANCELLED).values("user").distinct().count(),
-            "total": str(sum((b.amount for b in bets), Decimal(0))),
+            # each stake converted through base units into the viewer's currency
+            "total": str(sum((b.amount / countries.for_user(b.user).scale for b in bets), Decimal(0))
+                         * countries.for_user(user).scale),
         },
         "my_bets": [],
         "balance": None,

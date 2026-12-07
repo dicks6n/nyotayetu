@@ -9,4 +9,5 @@ urlpatterns = [
     path("leaderboard/", views.leaderboard, name="leaderboard"),
     path("referral/", views.referral, name="referral"),
     path("help/", views.help_page, name="help"),
+    path("country/", views.set_country, name="set_country"),
 ]

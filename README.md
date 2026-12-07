@@ -1,19 +1,21 @@
-# Nyenyezi Bet — Aviator, Casino & Sports Betting for Zambia (Django)
+# Nyota Yetu — Aviator, Casino & Sports Betting for Kenya, Tanzania & Zambia (Django)
 
-*Nyenyezi* means "star" in Nyanja; the star is the logo.
+*Nyota Yetu* is Swahili for "our star"; the star is the logo.
 
-A full Django betting platform for Zambia, with prices in kwacha (ZMW) and Airtel Money as the only way to
-deposit and withdraw. It includes:
+One Django betting site for three countries. Each player picks **Kenya 🇰🇪, Tanzania 🇹🇿 or Zambia 🇿🇲** at sign-up.
+Their wallet, limits, payment methods and taxes then follow that country. Visitors who aren't logged in choose a
+country from the picker in the header. The site includes:
 
-- a **provably-fair Aviator crash game**
+- a **provably-fair Aviator crash game**, with rounds shared by all three countries
 - **50 games** in the casino lobby: slots, live tables, crash, cards, dice, lotto, scratch cards and racing
-- a **live in-play sportsbook**, with the Zambia Super League pinned first, and a ⚡ virtual league
-- referrals, cashback, leaderboards and a staff back office
+- a **live in-play sportsbook**: each player's home league is pinned first (Kenya Premier League, NBC Premier League
+  or Zambia Super League), plus a ⚡ virtual league
+- referrals, cashback, leaderboards and a staff back office you can filter by country
 
-**Look ("Copper Night"):** a dark glass interface. Copper (Zambia's metal) is the accent; emerald marks wins and red
-marks live events and losses. There are no flag stripes on the UI. The logo is an animated cut-copper star (*nyenyezi*)
-with an orbiting comet (`templates/_logo_mark.html`, styles in `static/css/theme.css`). A still version is used for
-the favicon and app icons.
+**Look ("Savannah Aurora"):** a dark glass interface lit by an aurora that blends the three countries' colours: Tanzanian
+azure, Zambian copper, Kenyan crimson, gold and emerald. These are accents only; there are no flag stripes. The logo
+is an animated star with an orbiting comet (`templates/_logo_mark.html`, styles in `static/css/theme.css`). A still
+version is used for the favicon and app icons.
 
 ## Quick start
 
@@ -28,7 +30,7 @@ python manage.py seed_matches                          # demo fixtures for every
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000, create an account with an Airtel number (097 / 077 / 057), deposit (demo mode credits instantly) and fly.
+Open http://127.0.0.1:8000, create an account (choose your country and enter your mobile number), deposit (demo mode credits instantly) and fly.
 
 Keep matches moving even when nobody is browsing (live clocks, virtual league, settlement):
 
@@ -119,48 +121,85 @@ your Zambian gaming licence. Once you have signed:
    rollback; idempotent) is documented in `livecasino/providers.py`. Map their field names onto it.
 4. Add their tables in *Live tables* with game **Provider table**. They then appear in the lobby and open in an iframe.
 
-## Zambia: money, Airtel Money & tax
+## Countries, money & payments
 
-- **Currency:** Zambian kwacha (`CURRENCY = "ZMW"`). Minimum stake K1 on every product (`TAX["MIN_STAKE"]`, enforced
-  in `wallet.services.validate_stake`), deposits K5–K50,000, withdrawals K10–K25,000.
-- **Phone numbers:** Zambian mobiles are stored as `260XXXXXXXXX` (`core/phones.py`). Sign-up, deposits and
-  withdrawals accept **Airtel numbers only** (097 / 077 / 057).
+The countries are listed in `core/countries.py`. Money limits in settings are **base units**; each country multiplies
+them by its `scale`. Wins, bets and liability are always compared in base units, so the three currencies never mix.
 
-### Airtel Money (the only payment method)
-- **Deposits:** the player enters an amount and gets a USSD PIN prompt on their phone. The "Check your phone" page polls
-  until Airtel answers. Airtel's callback (`/wallet/airtel-callback/`) is never trusted on its own: we re-check the
-  transaction with Airtel's status API before crediting, and each payment is credited exactly once.
-- **Withdrawals** are debited straight away and paid to the player's Airtel Money wallet.
-  - Payouts up to `AIRTEL_AUTO_WITHDRAW_LIMIT` (default K2,000) are sent automatically.
-  - Larger ones wait for *Admin → Mobile payments → Approve & pay*.
-  - A failed payout refunds the player automatically.
-- **Reconcile:** run `python manage.py airtel_reconcile` every few minutes (cron). It re-checks anything still pending
-  and only marks a payment failed when Airtel says so, so a late PIN approval is still credited.
-- **Going live:**
-  1. Get API keys at https://developers.airtel.africa and run sandbox payments first.
-  2. Set these environment variables:
-     ```
-     DEMO_PAYMENTS=0
-     AIRTEL_ENV=sandbox            # then: production
-     AIRTEL_CLIENT_ID=…
-     AIRTEL_CLIENT_SECRET=…
-     AIRTEL_DISBURSEMENT_PIN=…     # your PIN, RSA-encrypted with Airtel's public key (base64)
-     ```
-  3. Register `https://<your-domain>/wallet/airtel-callback/` as the callback URL in the Airtel portal.
-  4. The API calls are in `wallet/airtel.py` and follow Airtel's v1 collection and disbursement APIs. Check the field
-     names against your portal's docs before launch.
+| | Kenya 🇰🇪 | Tanzania 🇹🇿 | Zambia 🇿🇲 |
+|---|---|---|---|
+| Currency | KES (×20) | TZS (×100) | ZMW (×1) |
+| Minimum stake | KES 20 | TZS 100 | K1 |
+| Deposits | **M-Pesa** (Daraja STK push) | **Airtel Money** · M-Pesa (Vodacom) & Mixx by Yas *coming soon* | **Airtel Money** |
+| Withdrawals | M-Pesa, paid by staff (until B2C) | Airtel Money | Airtel Money |
+| Tax authority | KRA | TRA | ZRA |
+| Default taxes | 5% excise on deposits, 5% WHT on withdrawals | 0 / 0 | 0 / 0 |
 
-### Tax (`settings.TAX`)
-Zambian gaming taxes are set by **ZRA** and your licensing authority, and change with each budget. They are
-**not hard-coded**: `DEPOSIT_TAX_PERCENT` and `WITHDRAWAL_TAX_PERCENT` default to 0, and are set by environment
-variable or in settings once you have confirmed the current rates.
-- When a rate is set, the deposit and withdraw pages show the breakdown live.
-- Every ngwee of tax is recorded in `TaxRecord`. The back office has a *Gaming taxes* card; mark payments with
-  Admin → Tax records → *Mark remitted*.
-- Tax amounts are owed to the authority. They are **not** revenue and are excluded from GGR.
+- **Phone numbers** are stored as dial code + 9 digits (`254…`, `255…`, `260…`), and each payment method only accepts
+  its own network's prefixes.
+- **Existing accounts** made before multi-country support are set to Zambia by migration `accounts/0003`.
+
+### M-Pesa Kenya (Safaricom Daraja STK push) — `wallet/mpesa.py`
+This uses the same Lipa na M-Pesa Online flow as the Delight Care Plus shop.
+- The player gets a PIN prompt for the **exact** amount.
+- Safaricom calls `/wallet/mpesa/callback/?t=<MPESA_CALLBACK_TOKEN>` with the result. Calls without the right token
+  get a 403.
+- The waiting page also polls **STK query**. Either way the wallet is credited exactly once, and underpayments are
+  refused.
+- Withdrawals go to *Admin → Mobile payments*: staff send the money, then click **Mark paid**.
+
+```
+DEMO_PAYMENTS=0
+MPESA_ENVIRONMENT=sandbox                  # then: production
+MPESA_CONSUMER_KEY=…                       # from developer.safaricom.co.ke (set on the server, never commit)
+MPESA_CONSUMER_SECRET=…
+MPESA_PASSKEY=…                            # not needed for the sandbox paybill 174379
+MPESA_CALLBACK_URL=https://<your-domain>/wallet/mpesa/callback/
+MPESA_CALLBACK_TOKEN=<long random string>
+
+# Paybill (default):
+MPESA_SHORTCODE=<paybill>                  # sandbox: 174379
+MPESA_TRANSACTION_TYPE=CustomerPayBillOnline
+# Till (Buy Goods), e.g. deposits-only to start:
+MPESA_SHORTCODE=<store / head-office number>
+MPESA_PARTY_B=<till number>
+MPESA_TRANSACTION_TYPE=CustomerBuyGoodsOnline
+```
+**Going live:**
+1. Test in the sandbox.
+2. Use Daraja **Go Live** to link your own shortcode and get its production passkey.
+3. Set `MPESA_ENVIRONMENT=production`.
+
+Use a paybill or till that is registered for betting. Safaricom can freeze a shortcode registered to another kind of
+business (for example a shop) if betting deposits go through it.
+
+### Airtel Money (Tanzania & Zambia) — `wallet/airtel.py`
+- **Deposits:** the player gets a USSD PIN prompt. Callbacks (`/wallet/airtel-callback/`) are never trusted on their
+  own: each payment is re-checked with Airtel's status API before it is credited.
+- **Withdrawals:** payouts up to `AIRTEL_AUTO_WITHDRAW_LIMIT` base units (×scale) are paid automatically. Larger ones
+  wait for *Approve & pay*. Failed payouts are refunded.
+- **Settings:** each country has its own keys:
+  ```
+  AIRTEL_ENV=sandbox                       # then: production
+  AIRTEL_ZM_CLIENT_ID=…  AIRTEL_ZM_CLIENT_SECRET=…  AIRTEL_ZM_DISBURSEMENT_PIN=…
+  AIRTEL_TZ_CLIENT_ID=…  AIRTEL_TZ_CLIENT_SECRET=…  AIRTEL_TZ_DISBURSEMENT_PIN=…
+  ```
+  The older `AIRTEL_CLIENT_ID` style variables still work for Zambia.
+
+**Reconcile:** run `python manage.py airtel_reconcile` every few minutes (cron). It re-checks every pending M-Pesa and
+Airtel payment, so a late PIN approval is still credited.
+
+### Tax
+Gaming tax rates change with each budget. **Confirm them with KRA, TRA and ZRA** before launch, then set them per
+country:
+`KE_DEPOSIT_TAX_PERCENT`, `KE_WITHDRAWAL_TAX_PERCENT` (default 5 / 5), `TZ_…` and `ZM_…` (default 0).
+- The deposit and withdraw pages show the breakdown live.
+- Every cent is recorded in `TaxRecord` and can be marked remitted in the admin.
+- Tax is owed to the authority. It is **not** revenue and is excluded from GGR.
+- The back office shows each country's figures separately.
 
 ### Risk controls
-- `SPORTS["MAX_MATCH_LIABILITY"]` (K500,000) caps what the house can owe on one match.
+- `SPORTS["MAX_MATCH_LIABILITY"]` (K500,000) caps what the house can owe on one match (base units, summed across all three currencies).
 - `Profile.max_stake` lets the risk team cap a player's stakes.
 - `MAX_WIN` / `MAX_PAYOUT` cap single wins.
 
@@ -282,7 +321,7 @@ or from staff, because the matches use real team names. `seed_matches --clear` r
 ## Background
 
 `static/js/bg.js` draws the animated full-page background, decorative only:
-- flowing ribbons in Zambian colours and a star network with red/green signals
+- flowing aurora ribbons in azure, emerald, gold, copper and crimson and a star network with red/green signals
 - betting props drifting past (Aviator planes, footballs, chips, cards, real Aviator multipliers) and falling live scores/odds from the site's own feeds
 - a scan line and a status readout
 
@@ -296,17 +335,18 @@ It runs at ~30 fps, pauses in background tabs and stays still for users who pref
 
 ## Configuration (`lumabet/settings.py`)
 
-`SITE_NAME`, `COUNTRY`, `CURRENCY`, `DEMO_PAYMENTS`, `MIN_DEPOSIT`/`MAX_DEPOSIT`, `MIN_WITHDRAWAL`/`MAX_WITHDRAWAL`,
-`TAX{AUTHORITY, DEPOSIT_TAX_PERCENT, WITHDRAWAL_TAX_PERCENT, MIN_STAKE}`, `AIRTEL{ENV, CLIENT_ID, CLIENT_SECRET, DISBURSEMENT_PIN, AUTO_WITHDRAW_LIMIT}`, `REFERRAL_BONUS`,
+`SITE_NAME`, `DEFAULT_COUNTRY`, `DEMO_PAYMENTS`, `MIN_DEPOSIT`/`MAX_DEPOSIT`, `MIN_WITHDRAWAL`/`MAX_WITHDRAWAL`,
+`MPESA{…}`, `AIRTEL{ENV, ZM{…}, TZ{…}, AUTO_WITHDRAW_LIMIT}` (country data and taxes: `core/countries.py`), `REFERRAL_BONUS`,
 `CASHBACK_PERCENT`, `AVIATOR{HOUSE_EDGE_PERCENT, MAX_WIN, BETTING_SECONDS, CRASHED_SECONDS, GROWTH_RATE, MIN_BET, MAX_BET, …}`,
 `CASINO{HOUSE_EDGE_PERCENT, MIN_BET, MAX_BET, MAX_WIN}`, `SPORTS{MARGIN_PERCENT, MIN_STAKE, MAX_STAKE, MAX_SELECTIONS, MAX_PAYOUT}`.
 
 ## Before going live ⚠️
 
-1. **Licensing** — real‑money betting in Zambia needs a licence from the relevant Zambian authority, plus KYC and age
-   verification. Confirm the gaming tax rates with ZRA and set them in `settings.TAX`.
-2. **Payments** — Airtel Money is already wired up (see *Zambia: money, Airtel Money & tax*). Set the `AIRTEL_*`
-   variables and `DEMO_PAYMENTS=0`, test in the sandbox, register the callback URL and schedule `airtel_reconcile`.
+1. **Licensing** — each country needs its own licence: BCLB (Kenya), the Gaming Board of Tanzania and Zambia's
+   licensing authority. KYC and age verification are also required. Confirm the tax rates with KRA, TRA and ZRA.
+2. **Payments** — M-Pesa and Airtel Money are already wired up (see *Countries, money & payments*). Set
+   `DEMO_PAYMENTS=0` and the `MPESA_*` / `AIRTEL_*` variables, test in the sandboxes, register the callback URLs and
+   schedule `airtel_reconcile`.
 3. **Database** — use PostgreSQL (real row locking via `select_for_update`). SQLite is for development.
 4. **Security** — set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, HTTPS, and run `collectstatic`.
 5. **Scale** — for many concurrent players, move the round loop into a single worker and push state over

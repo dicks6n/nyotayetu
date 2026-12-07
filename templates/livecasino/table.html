@@ -7,13 +7,13 @@
 <div class="lt lt-{{ t.game }}" id="lt">
     <div class="lt-stage" id="stage">
         <div class="lt-studio" aria-hidden="true"><span class="lt-lamp l1"></span><span class="lt-lamp l2"></span><span class="lt-lamp l3"></span>
-            <div class="lt-sign"><b>{{ t.name }}</b><small>NYENYEZI LIVE</small></div></div>
+            <div class="lt-sign"><b>{{ t.name }}</b><small>NYOTA YETU LIVE</small></div></div>
         <div class="lt-felt" aria-hidden="true"></div>
         <div class="lt-scene" id="scene"></div>
 
         <div class="lt-top">
             <a class="lt-x" href="{% url 'live:lobby' %}" aria-label="Back to the lobby">✕</a>
-            <div class="lt-title"><b>{{ t.name }}</b><span class="lt-lim">{{ CURRENCY }} {{ t.min_bet|floatformat:0|intcomma }}–{{ t.max_bet|floatformat:0|intcomma }}</span></div>
+            <div class="lt-title"><b>{{ t.name }}</b><span class="lt-lim">{{ CURRENCY }} {{ t.min_bet|scale:SCALE|floatformat:0|intcomma }}–{{ t.max_bet|scale:SCALE|floatformat:0|intcomma }}</span></div>
             <div class="lt-tools">
                 <span class="lt-count" id="counts" title="Watching now · betting this round">👁 0</span>
                 <button type="button" id="infoBtn" aria-label="Rules, payouts and fairness">ⓘ</button>
@@ -67,7 +67,7 @@
         <p class="muted">Each result comes from <code>HMAC_SHA256(server_seed, "{{ t.slug }}:&lt;round&gt;:&lt;cursor&gt;")</code>. The seed's SHA-256 hash is published before bets close and the seed itself afterwards.</p>
         <p class="lt-seed">This round's hash: <code id="seedHash">–</code></p>
         <p class="lt-seed" id="prevSeed"></p>
-        <p class="muted small">18+ · Play responsibly. Minimum stake {{ CURRENCY }} {{ t.min_bet|floatformat:0 }} per bet.</p>
+        <p class="muted small">18+ · Play responsibly. Minimum stake {{ CURRENCY }} {{ t.min_bet|scale:SCALE|floatformat:0 }} per bet.</p>
     </dialog>
 </div>
 {{ config|json_script:"liveCfg" }}

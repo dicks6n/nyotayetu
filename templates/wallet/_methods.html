@@ -1,0 +1,11 @@
+{# Payment-method cards for the player's country. `direction` is "deposit" or "withdrawal". #}
+<div class="pm-list">
+    {% for m in methods %}
+    <label class="pm {{ m.provider }} {% if direction == 'deposit' and not m.deposits or direction == 'withdrawal' and not m.withdrawals %}off{% endif %}">
+        <input type="radio" name="method" value="{{ m.key }}" {% if direction == 'deposit' and not m.deposits or direction == 'withdrawal' and not m.withdrawals %}disabled{% elif form.method.value == m.key or not form.method.value and forloop.first %}checked{% endif %}>
+        {% if "mpesa" in m.key %}<span class="pm-logo pm-mpesa">M-PESA</span>{% elif "airtel" in m.key %}<span class="pm-logo pm-airtel">airtel</span>{% elif "mixx" in m.key %}<span class="pm-logo pm-mixx">Mixx</span>{% else %}<span class="pm-logo pm-manual">{{ m.name|truncatechars:8 }}</span>{% endif %}
+        <span class="pm-text"><b>{{ m.name }}</b><small>{% if direction == 'deposit' and not m.deposits or direction == 'withdrawal' and not m.withdrawals %}Coming soon{% elif m.note %}{{ m.note }}{% else %}PIN prompt on your phone{% endif %}</small></span>
+    </label>
+    {% endfor %}
+</div>
+{% if form.method.errors %}<div class="form-error">{{ form.method.errors.0 }}</div>{% endif %}

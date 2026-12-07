@@ -178,8 +178,8 @@
     // ================================================================== chip tables (mini / american roulette, sic bo)
     function chips() {
         document.body.classList.add("x-chipmode");
-        const VAL = [1, 5, 10, 50, 100, 500];
-        let chip = 5, bets = {}, history = [];
+        const VAL = [1, 5, 10, 50, 100, 500].map((v) => v * (window.LUMA.scale || 1));
+        let chip = VAL[1], bets = {}, history = [];
         ctl.insertAdjacentHTML("beforeend", `<div class="x-group"><div class="lbl"><span>Chip</span><span>Total <b id="tot">0</b></span></div>
             <div class="x-chipset">${VAL.map((v) => `<button type="button" class="x-chip ${v === chip ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}</div></div>`);
         ctl.querySelectorAll(".x-chip").forEach((b) => b.addEventListener("click", () => { chip = Number(b.dataset.v); ctl.querySelectorAll(".x-chip").forEach((x) => x.classList.toggle("on", x === b)); }));

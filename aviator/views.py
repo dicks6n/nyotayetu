@@ -7,6 +7,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
+from core import countries
 from sports.models import Match
 
 from . import engine
@@ -21,7 +22,7 @@ def play(request):
                     .order_by("-is_featured", "kickoff")[:6 - len(live_now)])
     featured = live_now + upcoming
     return render(request, "aviator/play.html", {
-        "featured_matches": featured, "min_bet": settings.AVIATOR["MIN_BET"],
+        "featured_matches": featured, "min_bet": countries.for_request(request).money(settings.AVIATOR["MIN_BET"]),
     })
 
 

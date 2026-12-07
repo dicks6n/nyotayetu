@@ -6,7 +6,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from wallet import services as wallet
@@ -18,6 +18,7 @@ from .models import LiveBet, LiveProvider, LiveTable, ProviderTransaction
 D = Decimal
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class RulesTests(TestCase):
     def test_roulette_payouts(self):
         r = {"number": 17, "color": "black"}
@@ -54,6 +55,7 @@ class RulesTests(TestCase):
             assert 80 < rtp < 100          # always a house edge, never a player edge
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class EngineTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("p1", password="x")
@@ -113,6 +115,7 @@ class EngineTests(TestCase):
 
 
 @mock.patch.dict("os.environ", {"LIVE_PROVIDER_STUDIO_SECRET": "s3cret"})
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class ProviderWalletTests(TestCase):
     def setUp(self):
         from .providers import new_session

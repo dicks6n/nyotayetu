@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Nyenyezi Bet — full-page animated background (decorative only)
+   Nyota Yetu — full-page animated background (decorative only)
    Zambian-flag take on a "live engine" backdrop:
-     · flowing flag ribbons (green / red / black / orange)
+     · flowing aurora ribbons (azure / emerald / gold / copper / crimson — Tanzania, Zambia, Kenya blended)
      · betting props drifting past: Aviator planes, footballs, chips, cards, real multipliers
      · data rain of live scores & odds from the site's own feeds
-     · a constellation (nyenyezi — stars) of nodes with red/green signals firing through it
+     · a constellation (nyota — stars) of nodes with red/green signals firing through it
      · scan line + HUD readout
    Runs at ~30 fps, pauses when the tab is hidden, respects reduced motion.
    ========================================================================== */
@@ -14,7 +14,7 @@
     if (!cv) return;
     const ctx = cv.getContext("2d");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const C = { black: "0,0,0", white: "255,255,255", red: "222,32,16", redHi: "240,64,42", green: "25,138,0", greenHi: "60,203,26", orange: "239,125,0" };
+    const C = { black: "0,0,0", white: "255,255,255", red: "226,35,59", redHi: "240,70,90", green: "25,163,91", greenHi: "60,210,120", orange: "242,140,40", azure: "30,180,230", gold: "255,210,63" };
     const rgba = (c, a) => `rgba(${c},${a})`;
 
     let W = 0, H = 0, dpr = 1, small = false;
@@ -82,7 +82,7 @@
     // ---------------------------------------------------------------- layers
     function drawFlag(t) {
         // five flowing ribbons in flag order; slow, wide waves across the upper half
-        const bands = [[C.green, 26, 0.32], [C.red, 16, 0.3], [C.black, 16, 0.55], [C.orange, 16, 0.3]];
+        const bands = [[C.azure, 18, 0.26], [C.green, 16, 0.24], [C.gold, 10, 0.22], [C.orange, 16, 0.28], [C.red, 18, 0.26]];
         const base = H * (small ? 0.2 : 0.16), amp = H * 0.06;
         let off = 0;
         bands.forEach(([col, thick, alpha], b) => {
@@ -144,7 +144,7 @@
     }
     function drawChip(x, y, r, rot, a) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = a;
-        const cols = ["#198A00", "#DE2010", "#EF7D00"];
+        const cols = ["#1EB4E6", "#E2233B", "#F28C28"];
         for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? "#fff" : cols[i / 2 % 3 | 0]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, i * 1.047, (i + 1) * 1.047); ctx.fill(); }
         ctx.fillStyle = "#DE2010"; ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, 6.28); ctx.fill();
         ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);

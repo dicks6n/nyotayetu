@@ -48,25 +48,32 @@ class TaxRecordAdmin(admin.ModelAdmin):
 
 @admin.register(MobilePayment)
 class MobilePaymentAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "user", "direction", "status", "amount", "msisdn", "reference", "provider_ref", "message")
-    list_filter = ("direction", "status", "provider")
-    search_fields = ("user__username", "msisdn", "reference", "provider_ref")
+    list_display = ("created_at", "user", "country", "method", "direction", "status", "amount", "msisdn", "reference",
+                    "provider_ref", "message")
+    list_filter = ("direction", "status", "country", "method")
+    search_fields = ("user__username", "msisdn", "reference", "provider_ref", "checkout_id")
     readonly_fields = [f.name for f in MobilePayment._meta.fields]
-    actions = ["approve_and_pay", "check_with_airtel"]
+    actions = ["approve_and_pay", "mark_paid", "check_status"]
 
     def has_add_permission(self, request):
         return False
 
-    @admin.action(description="Approve & pay selected withdrawals via Airtel Money")
+    @admin.action(description="Airtel: approve & send selected withdrawals")
     def approve_and_pay(self, request, queryset):
         done = [payments.send_withdrawal(mp) for mp in queryset.filter(
-            direction=MobilePayment.Direction.WITHDRAWAL,
+            direction=MobilePayment.Direction.WITHDRAWAL, provider="airtel",
             status__in=[MobilePayment.Status.APPROVAL, MobilePayment.Status.PENDING], provider_ref="")]
         paid = sum(mp.status == MobilePayment.Status.SUCCESS for mp in done)
-        self.message_user(request, f"Sent {len(done)} withdrawal(s); {paid} confirmed paid so far.")
+        self.message_user(request, f"Sent {len(done)} Airtel withdrawal(s); {paid} confirmed paid so far.")
 
-    @admin.action(description="Check status with Airtel")
-    def check_with_airtel(self, request, queryset):
+    @admin.action(description="M-Pesa / manual: I have sent the money — mark selected withdrawals paid")
+    def mark_paid(self, request, queryset):
+        done = [payments.mark_paid_manually(mp) for mp in queryset.filter(
+            direction=MobilePayment.Direction.WITHDRAWAL, status=MobilePayment.Status.APPROVAL)]
+        self.message_user(request, f"Marked {len(done)} withdrawal(s) as paid. Put the M-Pesa receipt in your records.")
+
+    @admin.action(description="Check status with the network")
+    def check_status(self, request, queryset):
         for mp in queryset.filter(status=MobilePayment.Status.PENDING):
             payments.refresh(mp)
         self.message_user(request, "Status refreshed.")

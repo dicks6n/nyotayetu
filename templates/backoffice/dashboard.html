@@ -5,6 +5,7 @@
 <div class="bo-head">
     <div>
         <h1 class="page-title">Back office</h1>
+        <div class="chips" style="margin:6px 0 0">{% for k in countries %}<a href="?country={{ k.code }}&period={{ period }}" class="chip {% if k.code == country.code %}active{% endif %}">{{ k.flag }} {{ k.name }} · {{ k.currency }}</a>{% endfor %}</div>
         <p class="page-sub" style="margin:0">House performance, players and risk — staff only.</p>
     </div>
     <div class="chips">
@@ -52,11 +53,11 @@
             <div class="split-row"><span class="muted">Highest crash</span><b>{% if s.rounds.high %}{{ s.rounds.high|floatformat:2 }}x{% else %}—{% endif %}</b></div>
         </div>
         <div class="card card-pad">
-            <div class="card-title">🧾 Gaming taxes <span class="sub">collected for {{ tax.AUTHORITY }}, not revenue</span></div>
-            <div class="split-row"><span class="muted">Tax on deposits ({{ tax.DEPOSIT_TAX_PERCENT }}%)</span><b>{{ s.tax.excise|floatformat:2|intcomma }}</b></div>
-            <div class="split-row"><span class="muted">Withholding on withdrawals ({{ tax.WITHDRAWAL_TAX_PERCENT }}%)</span><b>{{ s.tax.wht|floatformat:2|intcomma }}</b></div>
-            <div class="split-row"><span class="muted">Owed to {{ tax.AUTHORITY }} now (all time, unremitted)</span><b class="text-red">{{ s.tax.owed_total|floatformat:2|intcomma }}</b></div>
-            {% if not tax.DEPOSIT_TAX_PERCENT and not tax.WITHDRAWAL_TAX_PERCENT %}<p class="muted small">No tax rates set — confirm the current rates with {{ tax.AUTHORITY }} and set them in <code>settings.TAX</code>.</p>{% endif %}
+            <div class="card-title">🧾 Gaming taxes <span class="sub">collected for {{ country.tax_authority }}, not revenue</span></div>
+            <div class="split-row"><span class="muted">Tax on deposits ({{ country.deposit_tax }}%)</span><b>{{ s.tax.excise|floatformat:2|intcomma }}</b></div>
+            <div class="split-row"><span class="muted">Withholding on withdrawals ({{ country.withdrawal_tax }}%)</span><b>{{ s.tax.wht|floatformat:2|intcomma }}</b></div>
+            <div class="split-row"><span class="muted">Owed to {{ country.tax_authority }} now (all time, unremitted)</span><b class="text-red">{{ s.tax.owed_total|floatformat:2|intcomma }}</b></div>
+            {% if not country.deposit_tax and not country.withdrawal_tax %}<p class="muted small">No tax rates set — confirm the current rates with {{ country.tax_authority }} and set <code>{{ country.code }}_DEPOSIT_TAX_PERCENT</code> / <code>{{ country.code }}_WITHDRAWAL_TAX_PERCENT</code>.</p>{% endif %}
             <a class="btn btn-ghost btn-sm" style="margin-top:10px" href="{% url 'admin:wallet_taxrecord_changelist' %}?remitted_at__isnull=True&voided__exact=0">Record a remittance →</a>
             <a class="btn btn-ghost btn-sm" style="margin-top:10px" href="{% url 'admin:wallet_mobilepayment_changelist' %}?status__exact=approval">Withdrawals awaiting approval →</a>
         </div>
