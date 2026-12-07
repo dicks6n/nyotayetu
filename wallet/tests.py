@@ -88,6 +88,9 @@ class TaxTests(TestCase):
 class MpesaTests(TestCase):
     def setUp(self):
         self.user = player("wanjiru", "KE")
+        ready = mock.patch("wallet.payments.ready", return_value=True)   # network calls are mocked
+        ready.start()
+        self.addCleanup(ready.stop)
         self.client.force_login(self.user)
 
     def bal(self):
@@ -152,6 +155,9 @@ class MpesaTests(TestCase):
 class AirtelMoneyTests(TestCase):
     def setUp(self):
         self.user = player("chanda", "ZM")
+        ready = mock.patch("wallet.payments.ready", return_value=True)   # network calls are mocked
+        ready.start()
+        self.addCleanup(ready.stop)
         self.client.force_login(self.user)
 
     def bal(self):
@@ -245,3 +251,44 @@ class StakeRuleTests(TestCase):
             sports.place_bet(ke, 4000, [{"match_id": m.id, "pick": "X"}])            # KES 8,000 = 400 base
             with self.assertRaisesMessage(sports.SlipError, "Betting limit reached"):
                 sports.place_bet(self.user, 200, [{"match_id": m.id, "pick": "2"}])   # +400 > 1000
+
+
+@override_settings(DEFAULT_COUNTRY="KE", DEMO_PAYMENTS=False)
+class LiveModeTests(TestCase):
+    """With demo mode off, only networks whose keys are set take deposits; demo money can be cleared."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user("ke_live", password="pass12345")
+        self.client.force_login(self.user)
+
+    @override_settings(MPESA={**settings.MPESA, "CONSUMER_KEY": "", "CONSUMER_SECRET": ""})
+    def test_unconfigured_mpesa_is_closed(self):
+        from core import countries
+        from wallet import payments
+        m = payments.methods(countries.get("KE"))[0]
+        self.assertFalse(m.deposits)
+        self.assertTrue(m.withdrawals)                 # staff still pay M-Pesa withdrawals by hand
+        r = self.client.get("/wallet/deposit/")
+        self.assertContains(r, "open very soon")
+        with self.assertRaises(payments.PaymentError):
+            payments.start_deposit(self.user, "0712345678", 100, "mpesa_ke")
+
+    @override_settings(MPESA={**settings.MPESA, "CONSUMER_KEY": "k", "CONSUMER_SECRET": "s",
+                              "CALLBACK_URL": "https://x.test/wallet/mpesa/callback/"})
+    def test_configured_mpesa_is_open(self):
+        from core import countries
+        from wallet import payments
+        self.assertTrue(payments.methods(countries.get("KE"))[0].deposits)
+        self.assertNotContains(self.client.get("/wallet/deposit/"), "open very soon")
+
+    def test_clear_demo_money(self):
+        from django.core.management import call_command
+        from wallet import services
+        from wallet.models import Transaction
+        services.credit(self.user, 500, Transaction.Kind.DEPOSIT)
+        call_command("clear_demo_money", stdout=open("/dev/null", "w"))
+        self.assertEqual(services.get_wallet(self.user).balance, 500)       # dry run changes nothing
+        call_command("clear_demo_money", "--apply", stdout=open("/dev/null", "w"))
+        self.assertEqual(services.get_wallet(self.user).balance, 0)
+        self.assertTrue(Transaction.objects.filter(user=self.user, kind=Transaction.Kind.ADJUSTMENT).exists())

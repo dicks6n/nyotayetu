@@ -12,6 +12,7 @@ With DEMO_PAYMENTS on, every network is simulated and completes instantly.
 """
 from __future__ import annotations
 
+import dataclasses
 import logging
 import uuid
 from decimal import Decimal
@@ -36,9 +37,32 @@ def _ref(prefix):
     return prefix + uuid.uuid4().hex[:14].upper()
 
 
+def ready(country, provider) -> bool:
+    """Is this network's API set up on the server? (Always true in demo mode.)"""
+    if settings.DEMO_PAYMENTS:
+        return True
+    if provider == "mpesa":
+        return mpesa.configured()
+    if provider == "airtel":
+        return airtel.configured(country.code)
+    return True
+
+
+def methods(country):
+    """The country's payment methods, with deposits switched off on networks whose keys aren't set yet.
+    M-Pesa withdrawals stay open: staff pay them by hand from the business account."""
+    out = []
+    for m in country.methods:
+        ok = ready(country, m.provider)
+        out.append(dataclasses.replace(m, deposits=m.deposits and ok,
+                                       withdrawals=m.withdrawals and (ok or m.provider == "mpesa")))
+    return out
+
+
 def _method(user, key, direction):
     c = countries.for_user(user)
-    m = c.method(key) or next((m for m in c.methods if getattr(m, direction + "s")), None)
+    usable = methods(c)
+    m = next((m for m in usable if m.key == key), None) or next((m for m in usable if getattr(m, direction + "s")), None)
     if not m or not getattr(m, direction + "s"):
         raise PaymentError(f"{m.name if m else 'That method'} isn't available for {direction}s yet")
     return c, m
