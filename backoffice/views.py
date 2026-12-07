@@ -46,6 +46,7 @@ def dashboard(request):
                                 .select_related("user").order_by("created_at")[:10]),
         "recent_signups": User.objects.select_related("profile").order_by("-date_joined")[:8],
         "house_edge": settings.AVIATOR["HOUSE_EDGE_PERCENT"],
+        "tax": settings.TAX,
     })
 
 

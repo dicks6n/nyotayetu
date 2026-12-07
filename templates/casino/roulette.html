@@ -2,10 +2,10 @@
 {% block controls %}
 <div><div class="lbl"><span>Chip value</span><span class="muted">tap the board to place</span></div>
     <div class="chip-picker" id="chips">
-        <button type="button" data-c="10" style="background:#ffffff">10</button>
-        <button type="button" data-c="50" style="background:#006600" class="active">50</button>
-        <button type="button" data-c="100" style="background:#bb0000">100</button>
-        <button type="button" data-c="500" style="background:#006600">500</button>
+        <button type="button" data-c="20" style="background:#ffffff;color:#000">20</button>
+        <button type="button" data-c="50" style="background:#198A00" class="active">50</button>
+        <button type="button" data-c="100" style="background:#DE2010">100</button>
+        <button type="button" data-c="500" style="background:#198A00">500</button>
         <button type="button" data-c="1000" style="background:#111827">1K</button>
     </div>
 </div>
@@ -100,14 +100,14 @@
         ORDER.forEach((n, i) => {
             const a0 = -Math.PI / 2 - seg / 2 + i * seg + wheelRot;
             ctx.beginPath(); ctx.moveTo(r, r); ctx.arc(r, r, r * 0.8, a0, a0 + seg); ctx.closePath();
-            ctx.fillStyle = { green: "#006600", red: "#bb0000", black: "#111827" }[colorOf(n)]; ctx.fill();
+            ctx.fillStyle = { green: "#198A00", red: "#DE2010", black: "#111827" }[colorOf(n)]; ctx.fill();
             ctx.strokeStyle = "rgba(255, 255, 255,.5)"; ctx.lineWidth = 1; ctx.stroke();
             ctx.save(); ctx.translate(r, r); ctx.rotate(a0 + seg / 2);
             ctx.fillStyle = "#fff"; ctx.font = `700 ${r * 0.075}px Outfit, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.translate(r * 0.71, 0); ctx.rotate(Math.PI / 2); ctx.fillText(n, 0, 0); ctx.restore();
         });
         const hub = ctx.createRadialGradient(r * .9, r * .9, 2, r, r, r * .55);
-        hub.addColorStop(0, "#ffffff"); hub.addColorStop(.25, "#8a0000"); hub.addColorStop(1, "#000000");
+        hub.addColorStop(0, "#ffffff"); hub.addColorStop(.25, "#9E1408"); hub.addColorStop(1, "#000000");
         ctx.beginPath(); ctx.arc(r, r, r * 0.55, 0, Math.PI * 2); ctx.fillStyle = hub; ctx.fill();
         for (let k = 0; k < 4; k++) {   // turret spokes
             ctx.save(); ctx.translate(r, r); ctx.rotate(wheelRot + k * Math.PI / 2);

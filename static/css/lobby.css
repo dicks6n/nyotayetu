@@ -1,0 +1,37 @@
+/* Casino lobby: every game in one grid, filtered by category and search. */
+.gl-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 6px 0 14px; }
+.gl-hero .page-title { font-size: clamp(30px, 5vw, 48px); margin: 0; }
+.gl-sub { margin: 4px 0 0; color: var(--muted); } .gl-sub b { color: var(--copper-hi); }
+.gl-search { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 46px; min-width: min(320px, 100%); border-radius: 99px;
+    background: rgba(0, 0, 0, .5); border: 1px solid rgba(239, 125, 0, .4); }
+.gl-search input { flex: 1; background: none; border: 0; outline: 0; color: #fff; font: inherit; font-size: 16px; }
+.gl-cats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px 0 14px; position: sticky; top: var(--hdr-h, 0px); z-index: 4; }
+.gl-cats::-webkit-scrollbar { display: none; }
+.gl-cats button { flex: none; padding: 9px 16px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(0, 0, 0, .55);
+    color: #ddd; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.gl-cats button small { opacity: .6; margin-left: 4px; font-weight: 700; }
+.gl-cats button.on { background: linear-gradient(180deg, #EF7D00, #A64A00); color: #fff; border-color: rgba(255, 179, 71, .6); }
+.gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
+.gl-tile { display: grid; gap: 4px; color: inherit; }
+.gl-tile[hidden] { display: none; }
+.gl-art { position: relative; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; display: grid; place-items: center;
+    background: radial-gradient(120% 100% at 30% 10%, hsl(var(--h) 75% 38% / .95), hsl(var(--h) 70% 14%) 60%, #070707);
+    border: 1px solid hsl(var(--h) 70% 50% / .35); box-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .15);
+    transition: transform .18s, box-shadow .18s, border-color .18s; }
+.gl-art::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 14px); }
+.gl-art::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -40%; height: 60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); }
+.gl-icon { position: relative; z-index: 1; font-size: clamp(48px, 7vw, 66px); filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .55)); }
+.gl-tile:hover .gl-art { transform: translateY(-4px); border-color: var(--copper); box-shadow: 0 16px 40px rgba(0, 0, 0, .55), 0 0 0 1px var(--copper); }
+.gl-badge { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 3px 9px; border-radius: 99px; font-style: normal; font-size: 10px; font-weight: 900;
+    letter-spacing: 1px; background: #EF7D00; color: #1b0d00; }
+.gl-badge.live { background: #DE2010; color: #fff; } .gl-badge.hot { background: #fff; color: #DE2010; }
+.gl-name { font-weight: 900; font-size: 15px; margin-top: 4px; }
+.gl-tag { font-size: 12px; color: var(--muted); font-weight: 700; }
+.gl-empty { text-align: center; color: var(--muted); padding: 40px 0; }
+@media (max-width: 760px) {
+    .gl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .gl-art { border-radius: 14px; } .gl-icon { font-size: 40px; }
+    .gl-name { font-size: 13px; } .gl-tag { display: none; }
+    .gl-badge { left: 6px; top: 6px; font-size: 8px; padding: 2px 6px; }
+}
+@media (max-width: 380px) { .gl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

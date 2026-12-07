@@ -2,7 +2,7 @@
 API-Football (v3) connector: real fixtures, live minute/score and final results.
 
 Docs: https://www.api-football.com/documentation-v3
-  GET /fixtures?date=YYYY-MM-DD&timezone=Africa/Nairobi   -> fixtures for a day (all leagues)
+  GET /fixtures?date=YYYY-MM-DD&timezone=Africa/Lusaka   -> fixtures for a day (all leagues)
   GET /fixtures?live=<league-ids>                         -> fixtures in play right now
   GET /odds?date=YYYY-MM-DD&bookmaker=<id>&page=<n>       -> pre-match odds (paginated)
 
@@ -62,7 +62,7 @@ def league_ids():
 
 
 def _league(info) -> League:
-    known = catalog.BY_API_ID.get(info["id"], {})
+    known = catalog.known(info)
     league, created = League.objects.get_or_create(
         external_id=str(info["id"]),
         defaults={"name": known.get("name") or info.get("name", "League"),
@@ -82,7 +82,8 @@ def apply_fixture(item, now=None) -> Match | None:
     fx, teams, goals, score = item["fixture"], item["teams"], item.get("goals") or {}, item.get("score") or {}
     status = (fx.get("status") or {}).get("short", "NS")
     wanted = league_ids()
-    if wanted is not None and item["league"]["id"] not in wanted:
+    if wanted is not None and item["league"]["id"] not in wanted \
+            and (item["league"].get("country") or "") not in catalog.WHOLE_COUNTRIES:
         return None
     with transaction.atomic():
         match = Match.objects.select_for_update().filter(source=Match.Source.API, external_id=str(fx["id"])).first()

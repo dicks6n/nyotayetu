@@ -58,24 +58,35 @@
 
     window.Luma = { api, toast, fmt, setBalance };
 
-    // ---------------------------------------------------------------- waving Kenyan flag (canvas.waving-flag)
-    function drawFlag(c, W, H, align) {
-        const st = [["#000", .3], ["#fff", .05], ["#BB0000", .3], ["#fff", .05], ["#006600", .3]];
-        let y = 0;
-        for (const [col, f] of st) { c.fillStyle = col; c.fillRect(0, y, W, H * f + 1); y += H * f; }
-        // the nyota (star) — centred like the flag's emblem, or to the right on wide hero banners
-        const sh = Math.min(H * 0.6, W * 0.4);
-        const cx = align === "right" ? W - Math.max(sh * 0.9, W * 0.16) : W / 2, cy = H / 2;
-        c.save();
-        c.beginPath(); c.arc(cx, cy, sh * 0.55, 0, Math.PI * 2);
-        c.fillStyle = "rgba(0,0,0,.35)"; c.fill();
-        c.lineWidth = Math.max(2, H * 0.012); c.strokeStyle = "#fff"; c.stroke();
-        c.fillStyle = "#fff"; c.shadowColor = "#fff"; c.shadowBlur = H * 0.08; c.beginPath();
-        for (let i = 0; i < 10; i++) {
-            const r = i % 2 ? sh * 0.15 : sh * 0.36, a = -Math.PI / 2 + i * Math.PI / 5;
-            c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    // expose the sticky header's height so sticky sub-bars (e.g. market tabs) sit right under it
+    const header = document.querySelector(".site-header");
+    const setHdr = () => header && document.documentElement.style.setProperty("--hdr-h", header.offsetHeight + "px");
+    setHdr(); addEventListener("resize", setHdr);
+
+    // ---------------------------------------------------------------- waving Zambian flag (canvas.waving-flag)
+    // stylised African fish eagle, unit size (wingspan 2), centred on (0, 0)
+    const EAGLE_WING = [[0, -.05], [-.35, -.3], [-.7, -.42], [-1, -.46], [-.86, -.24], [-.78, -.3], [-.66, -.1], [-.54, -.2],
+        [-.42, 0], [-.3, -.08], [-.18, .1], [0, .1]];
+    function drawEagle(c, cx, cy, w, col) {
+        const k = w / 2;
+        c.save(); c.translate(cx, cy); c.scale(k, k); c.fillStyle = col;
+        for (const dir of [-1, 1]) {
+            c.beginPath(); EAGLE_WING.forEach(([x, y], i) => (i ? c.lineTo(x * dir, y) : c.moveTo(x * dir, y))); c.closePath(); c.fill();
         }
-        c.closePath(); c.fill(); c.restore();
+        c.beginPath(); c.ellipse(0, .1, .11, .32, 0, 0, Math.PI * 2); c.fill();                 // body
+        c.beginPath(); c.arc(0, -.28, .1, 0, Math.PI * 2); c.fill();                             // head
+        c.beginPath(); c.moveTo(.06, -.3); c.lineTo(.2, -.25); c.lineTo(.07, -.22); c.fill();    // beak
+        c.beginPath(); c.moveTo(-.1, .36); c.lineTo(-.16, .58); c.lineTo(.16, .58); c.lineTo(.1, .36); c.fill();   // tail
+        c.restore();
+    }
+    window.drawEagle = drawEagle;
+
+    // the Zambian flag: green field, red-black-orange stripes at the fly, orange eagle above them
+    function drawFlag(c, W, H) {
+        c.fillStyle = "#198A00"; c.fillRect(0, 0, W, H);
+        const bw = Math.min(W * 0.25, H * 0.375), x0 = W - bw - (W > H * 2 ? W * 0.04 : 0), top = H * 0.375;
+        ["#DE2010", "#000", "#EF7D00"].forEach((col, i) => { c.fillStyle = col; c.fillRect(x0 + i * bw / 3, top, bw / 3 + 1, H - top); });
+        drawEagle(c, x0 + bw / 2, top * 0.52, bw * 0.95, "#EF7D00");
     }
     document.querySelectorAll("canvas.waving-flag").forEach((cv) => {
         const ctx = cv.getContext("2d"), src = document.createElement("canvas");
@@ -83,8 +94,7 @@
         const size = () => {
             dpr = Math.min(devicePixelRatio || 1, 2);
             W = cv.width = cv.clientWidth * dpr; H = cv.height = cv.clientHeight * dpr;
-            // flag drawn at 3:2 then stretched across the hero so the shield stays in proportion
-            src.width = W; src.height = H; drawFlag(src.getContext("2d"), W, H, cv.dataset.shield);
+            src.width = W; src.height = H; drawFlag(src.getContext("2d"), W, H);
         };
         size(); addEventListener("resize", size);
         const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

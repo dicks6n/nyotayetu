@@ -10,8 +10,8 @@ from django.utils import timezone
 from wallet import services as wallet
 from wallet.models import Transaction
 
-from . import fair, games
-from .models import CasinoBet, SeedPair
+from . import arcade, fair, games
+from .models import CasinoBet, SeedPair, game_label
 
 CFG = settings.CASINO
 G = CasinoBet.Game
@@ -54,10 +54,12 @@ def _stake(user, amount, game):
         amount = wallet.money(amount)
     except Exception:
         raise CasinoError("Invalid amount")
-    if amount < CFG["MIN_BET"] or amount > CFG["MAX_BET"]:
-        raise CasinoError(f"Bet must be between {CFG['MIN_BET']} and {CFG['MAX_BET']:,}")
     try:
-        wallet.debit(user, amount, Transaction.Kind.CASINO_BET, note=G(game).label)
+        amount = wallet.validate_stake(user, amount, CFG["MIN_BET"], CFG["MAX_BET"])
+    except wallet.StakeError as exc:
+        raise CasinoError(str(exc))
+    try:
+        wallet.debit(user, amount, Transaction.Kind.CASINO_BET, note=game_label(game))
     except wallet.InsufficientFunds:
         raise CasinoError("Insufficient balance — please deposit")
     return amount
@@ -384,4 +386,92 @@ def bj_action(user, action):
         raise CasinoError("Unknown action")
     _bj_advance(bet)
     bet.save()
+    return bet
+
+
+# ----------------------------------------------------------------------------- Arcade (casino/arcade.py)
+def _arcade(slug):
+    game = arcade.REGISTRY.get(slug)
+    if not game:
+        raise CasinoError("Unknown game")
+    return game
+
+
+def _arcade_params(game, raw):
+    try:
+        return game.params(raw or {})
+    except arcade.Invalid as exc:
+        raise CasinoError(str(exc))
+
+
+def arcade_play(user, slug, amount, raw):
+    """One-shot games: slots, scratch cards, pick games, chip tables, keno, races."""
+    game = _arcade(slug)
+    if game.kind != "instant":
+        raise CasinoError("Start this game first")
+    p = _arcade_params(game, raw)
+    if game.family == "chips":                      # many bets at once: the stake is the sum of the chips
+        amount = sum((Decimal(v) for v in p["chips"].values()), Decimal(0))
+
+        def resolve(fs):
+            _m, result = game.play(fs, p)
+            return Decimal(result["returned"]), result
+        return _instant(user, slug, amount, p, game.nfloats(p), resolve, exact_payout=True)
+    return _instant(user, slug, amount, p, game.nfloats(p), lambda fs: game.play(fs, p))
+
+
+def arcade_active(user, slug, lock=False):
+    qs = CasinoBet.objects.select_for_update() if lock else CasinoBet.objects
+    return qs.filter(user=user, game=slug, status=CasinoBet.Status.ACTIVE).first()
+
+
+def arcade_start(user, slug, amount, raw):
+    """Step games (tower, chicken cross, penalty kicks, hi-lo, video poker): the whole outcome is fixed now."""
+    game = _arcade(slug)
+    if game.kind != "steps":
+        raise CasinoError("This game plays in one go")
+    p = _arcade_params(game, raw)
+    with transaction.atomic():
+        if arcade_active(user, slug, lock=True):
+            raise CasinoError(f"You already have a {game.name} game in play")
+        amount = _stake(user, amount, slug)
+        pair, nonce, fs = _next_roll(user, game.nfloats(p))
+        return CasinoBet.objects.create(user=user, game=slug, seed_pair=pair, nonce=nonce, amount=amount,
+                                        multiplier=Decimal(1), params=p, result=game.start(fs, p))
+
+
+@transaction.atomic
+def arcade_act(user, slug, action, data):
+    game = _arcade(slug)
+    bet = arcade_active(user, slug, lock=True)
+    if not bet:
+        raise CasinoError(f"No {game.name} game in play")
+    try:
+        outcome = game.act(bet.result, bet.params, action, data or {})
+    except arcade.Invalid as exc:
+        raise CasinoError(str(exc))
+    except (TypeError, ValueError):
+        raise CasinoError("Invalid move")
+    if outcome == "lost":
+        bet.status, bet.multiplier = CasinoBet.Status.LOST, Decimal(0)
+    else:
+        bet.multiplier = game.multiplier(bet.result, bet.params)
+        if outcome == "won":
+            _settle(bet, bet.multiplier)
+    bet.save(update_fields=["result", "status", "multiplier", "payout"])
+    return bet
+
+
+@transaction.atomic
+def arcade_cashout(user, slug):
+    game = _arcade(slug)
+    bet = arcade_active(user, slug, lock=True)
+    if not bet:
+        raise CasinoError(f"No {game.name} game in play")
+    if game.family == "poker":
+        raise CasinoError("Hold your cards and draw to finish the hand")
+    if not bet.result.get("step"):
+        raise CasinoError("Make at least one successful move first")
+    _settle(bet, game.multiplier(bet.result, bet.params))
+    bet.save(update_fields=["status", "multiplier", "payout"])
     return bet

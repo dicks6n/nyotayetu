@@ -52,6 +52,15 @@
             <div class="split-row"><span class="muted">Highest crash</span><b>{% if s.rounds.high %}{{ s.rounds.high|floatformat:2 }}x{% else %}—{% endif %}</b></div>
         </div>
         <div class="card card-pad">
+            <div class="card-title">🧾 Gaming taxes <span class="sub">collected for {{ tax.AUTHORITY }}, not revenue</span></div>
+            <div class="split-row"><span class="muted">Tax on deposits ({{ tax.DEPOSIT_TAX_PERCENT }}%)</span><b>{{ s.tax.excise|floatformat:2|intcomma }}</b></div>
+            <div class="split-row"><span class="muted">Withholding on withdrawals ({{ tax.WITHDRAWAL_TAX_PERCENT }}%)</span><b>{{ s.tax.wht|floatformat:2|intcomma }}</b></div>
+            <div class="split-row"><span class="muted">Owed to {{ tax.AUTHORITY }} now (all time, unremitted)</span><b class="text-red">{{ s.tax.owed_total|floatformat:2|intcomma }}</b></div>
+            {% if not tax.DEPOSIT_TAX_PERCENT and not tax.WITHDRAWAL_TAX_PERCENT %}<p class="muted small">No tax rates set — confirm the current rates with {{ tax.AUTHORITY }} and set them in <code>settings.TAX</code>.</p>{% endif %}
+            <a class="btn btn-ghost btn-sm" style="margin-top:10px" href="{% url 'admin:wallet_taxrecord_changelist' %}?remitted_at__isnull=True&voided__exact=0">Record a remittance →</a>
+            <a class="btn btn-ghost btn-sm" style="margin-top:10px" href="{% url 'admin:wallet_mobilepayment_changelist' %}?status__exact=approval">Withdrawals awaiting approval →</a>
+        </div>
+        <div class="card card-pad">
             <div class="card-title">🎰 Casino <span class="sub">{{ s.casino.bets|intcomma }} bets · {{ s.casino.players }} players</span></div>
             <div class="split-row"><span class="muted">Staked · paid</span><b>{{ s.casino.turnover|floatformat:2|intcomma }} · {{ s.casino.payouts|floatformat:2|intcomma }}</b></div>
             <div class="split-row"><span class="muted">GGR · hold</span><b class="{% if s.casino.ggr >= 0 %}text-green{% else %}text-red{% endif %}">{{ s.casino.ggr|floatformat:2|intcomma }} · {{ s.casino.hold_pct|default:"—" }}%</b></div>
@@ -59,6 +68,12 @@
             <div class="split-row"><span class="muted">{{ g.name }} <small>({{ g.bets|intcomma }})</small></span><b class="{% if g.ggr >= 0 %}text-green{% else %}text-red{% endif %}">{{ g.ggr|floatformat:2|intcomma }} · {{ g.hold_pct|default:"—" }}%</b></div>
             {% endfor %}
             {% if s.casino.in_play.n %}<div class="split-row"><span class="muted">Unfinished Mines/Blackjack</span><b>{{ s.casino.in_play.n }} · {{ s.casino.in_play.v|floatformat:2|intcomma }}</b></div>{% endif %}
+        </div>
+        <div class="card card-pad">
+            <div class="card-title">🎥 Live casino <span class="sub">{{ s.live.players }} players</span></div>
+            <div class="split-row"><span class="muted">Staked · paid</span><b>{{ s.live.turnover|floatformat:2|intcomma }} · {{ s.live.payouts|floatformat:2|intcomma }}</b></div>
+            <div class="split-row"><span class="muted">GGR · hold</span><b class="{% if s.live.ggr >= 0 %}text-green{% else %}text-red{% endif %}">{{ s.live.ggr|floatformat:2|intcomma }} · {{ s.live.hold_pct|default:"—" }}%</b></div>
+            <a class="btn btn-ghost btn-sm" style="margin-top:10px" href="{% url 'admin:livecasino_livetable_changelist' %}">Tables &amp; AI dealers →</a>
         </div>
         <div class="card card-pad">
             <div class="card-title">⚽ Sports</div>

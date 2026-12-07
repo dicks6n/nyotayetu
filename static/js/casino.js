@@ -55,7 +55,7 @@
     };
 
     // ------------------------------------------------------------------ sparkle burst (DOM, no canvas needed)
-    function burst(x, y, n = 26, cols = ["#ffffff", "#e01e1e", "#00c853", "#ffffff", "#BB0000"]) {
+    function burst(x, y, n = 26, cols = ["#ffffff", "#F0402A", "#3CCB1A", "#ffffff", "#DE2010"]) {
         for (let i = 0; i < n; i++) {
             const s = document.createElement("span");
             const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 110;

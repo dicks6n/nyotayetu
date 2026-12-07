@@ -89,8 +89,8 @@ class EngineTests(TestCase):
 
     def test_float_auto_cashout_is_exact(self):
         engine.current_round()
-        bet = engine.place_bet(self.user, 10.1, 1, auto_cashout=1.2)
-        assert bet.amount == Decimal("10.10") and bet.auto_cashout == Decimal("1.20")
+        bet = engine.place_bet(self.user, 20.1, 1, auto_cashout=1.2)
+        assert bet.amount == Decimal("20.10") and bet.auto_cashout == Decimal("1.20")
 
     def test_cancel_refunds(self):
         engine.current_round()

@@ -4,9 +4,14 @@ from django.conf import settings
 from django.utils import timezone
 
 
-def _casino_games():
-    from casino.views import GAMES
-    return GAMES
+QUICK = ["safari-riches", "mines", "tower", "limbo", "plinko", "chicken-cross", "roulette", "blackjack", "keno", "lucky-scratch"]
+
+
+def _quick_games():
+    """Highlights for the shortcut bar, side menu and the Aviator page (the lobby has all of them)."""
+    from casino.views import catalogue
+    by_slug = {g["slug"]: g for g in catalogue() if g["category"] != "live"}
+    return [by_slug[s] for s in QUICK if s in by_slug]
 
 
 def _live_count():
@@ -21,10 +26,14 @@ def site(request):
     ctx = {
         "SITE_NAME": settings.SITE_NAME,
         "CURRENCY": settings.CURRENCY,
+        "COUNTRY": settings.COUNTRY,
+        "DEMO_PAYMENTS": settings.DEMO_PAYMENTS,
+        "MIN_DEPOSIT": settings.MIN_DEPOSIT, "MIN_WITHDRAWAL": settings.MIN_WITHDRAWAL,
+        "MAX_WITHDRAWAL": settings.MAX_WITHDRAWAL,
         "CASHBACK_PERCENT": settings.CASHBACK_PERCENT,
         "cashback_at": int(next_monday.timestamp() * 1000),
         "balance": None,
-        "CASINO_GAMES": _casino_games(),
+        "QUICK_GAMES": _quick_games(),
         "LIVE_COUNT": _live_count(),
     }
     if request.user.is_authenticated:

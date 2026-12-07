@@ -1,0 +1,8 @@
+{% extends 'casino/_layout.html' %}
+{% block extra_css %}<link rel="stylesheet" href="{% asset 'css/arcade.css' %}">{% endblock %}
+{% block controls %}<div class="x-controls" id="xControls"></div>{% endblock %}
+{% block stage %}<div class="x-stage xf-{{ game.family }}" id="xStage"></div>{% endblock %}
+{% block game_js %}
+{{ config|json_script:"xCfg" }}
+<script src="{% asset 'js/arcade.js' %}"></script>
+{% endblock %}

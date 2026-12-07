@@ -1,32 +1,92 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}{{ m.home_team }} vs {{ m.away_team }}{% endblock %}
+{% block extra_css %}
+<style>/* match page styles live here so the page is self-contained */
+.sports-layout.match-page { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 760px) { .sports-layout.match-page { grid-template-columns: minmax(0, 1fr); } }
+.mp-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.mp-back { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; font-weight: 900;
+    background: rgba(0, 0, 0, .4); border: 1px solid rgba(255, 255, 255, .2); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.mp-back:hover { background: rgba(255, 255, 255, .12); }
+.mp-league { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+.mp-league span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-league small { color: var(--muted); font-size: 11px; letter-spacing: .5px; margin-right: 2px; }
+.mp-tabs { position: sticky; top: 132px; z-index: 5; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px 0; margin-bottom: 4px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .75), rgba(0, 0, 0, .35)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.mp-tabs::-webkit-scrollbar { display: none; }
+.mp-tabs button { flex: none; padding: 8px 14px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+    color: #ddd; font-weight: 800; font-size: 13px; cursor: pointer; }
+.mp-tabs button.on { background: #fff; color: #000; border-color: #fff; }
+.mp-group-title { font-size: 12px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin: 14px 2px 8px; font-family: var(--font); }
+.mp-group[hidden] { display: none; }
+.market { margin-bottom: 8px; border-radius: 12px; overflow: hidden; background: rgba(0, 0, 0, .38); border: 1px solid rgba(255, 255, 255, .1); }
+.market summary { border-radius: 0; background: transparent; border-left: 3px solid #2DB400; padding: 12px 14px; font-size: 14px; }
+.market[open] summary { border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.market .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+.market .picks.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.market .picks.many { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.market .ob { min-height: 50px; padding: 8px 10px; gap: 6px; }
+.market .ob .pl { font-size: 13px; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.market .ob .pv { font-weight: 900; color: #fff; flex: none; }
+@media (max-width: 760px) {
+    .mp-tabs { top: 0; margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
+    .scoreboard .sb-inner { padding: 16px 10px; gap: 8px; }
+    .scoreboard .team { font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; }
+    .scoreboard .score .nums { font-size: 40px; letter-spacing: 2px; }
+    .scoreboard .score .clock { font-size: 12px; padding: 3px 10px; }
+    .scoreboard .meta { font-size: 11px; padding: 6px 10px; }
+    /* three-way markets: label over price so nothing gets cut */
+    .market .picks:not(.two):not(.many) .ob { flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 2px; min-height: 56px; }
+    .market .picks:not(.two):not(.many) .ob .pl { font-size: 12px; max-width: 100%; color: var(--muted); }
+    .market .picks.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .market .picks.many .ob { flex-direction: column; align-items: center; gap: 2px; }
+}
+.mp-tabs { top: var(--hdr-h, 0px); }
+@media (max-width: 760px) { .mp-tabs { top: var(--hdr-h, 0px); } }
+.scoreboard .score .nums.vs { font-size: clamp(26px, 6vw, 44px); letter-spacing: 3px; text-shadow: 2px 2px 0 #DE2010; }
+@media (max-width: 760px) {
+    .market .picks:not(.two) .ob .pl { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-overflow: clip; }
+}
+</style>
+{% endblock %}
 {% block content %}
-<div class="sports-layout" style="grid-template-columns:minmax(0,1fr) 320px">
+<div class="sports-layout match-page">
     <section>
-        <div class="chips"><a class="chip" href="{% url 'sports:list' %}?tab={% if m.source == 'virtual' %}virtual{% elif m.is_live %}live{% else %}upcoming{% endif %}">← Back to matches</a>
-            <span class="chip">{{ m.league.flag }} {{ m.league.name }}</span>{% if m.source == 'virtual' %}<span class="chip">⚡ VIRTUAL · simulated</span>{% endif %}</div>
+        <div class="mp-bar">
+            <a class="mp-back" href="{% url 'sports:list' %}{% if m.source == 'virtual' %}?tab=virtual{% elif m.is_live %}?status=live{% endif %}" aria-label="Back to matches">←</a>
+            <div class="mp-league"><span>{{ m.league.flag }}</span><span><small>{{ m.league.country|upper }}{% if m.league.country %}:{% endif %}</small> {{ m.league.name }}</span></div>
+            {% if m.source == 'virtual' %}<span class="vbadge">VIRTUAL</span>{% endif %}
+        </div>
         <div class="scoreboard" data-match="{{ m.id }}" data-home="{{ m.home_team }}" data-away="{{ m.away_team }}" data-live="{{ m.is_live|yesno:'1,0' }}" id="board">
             <canvas class="waving-flag"></canvas>
             <div class="sb-inner">
                 <div class="team">{{ m.home_team }}</div>
                 <div class="score">
-                    <div class="nums"><span data-role="sh">{% if m.is_live or m.status == 'finished' %}{{ m.home_score|default:0 }}{% else %}-{% endif %}</span>:<span data-role="sa">{% if m.is_live or m.status == 'finished' %}{{ m.away_score|default:0 }}{% else %}-{% endif %}</span></div>
+                    {% if m.is_live or m.status == 'finished' %}<div class="nums"><span data-role="sh">{{ m.home_score|default:0 }}</span>:<span data-role="sa">{{ m.away_score|default:0 }}</span></div>
+                    {% else %}<div class="nums vs" data-role="vs">VS</div>{% endif %}
                     <span class="clock {% if not m.is_live %}pre{% endif %}" data-role="clock">
-                        {% if m.is_live %}{% if m.period == 'HT' %}HALF TIME{% else %}{{ m.minute }}'{% endif %}{% elif m.status == 'finished' %}FULL TIME{% elif m.status == 'cancelled' %}CANCELLED{% else %}{{ m.kickoff|date:"D d M · H:i" }}{% endif %}</span>
+                        {% if m.awaiting_result %}FULL TIME{% elif m.is_live %}{% if m.period == 'HT' %}HALF TIME{% else %}{{ m.minute }}'{% endif %}{% elif m.status == 'finished' %}FULL TIME{% elif m.status == 'cancelled' %}CANCELLED{% else %}{{ m.kickoff|date:"D d M · H:i" }}{% endif %}</span>
                 </div>
                 <div class="team">{{ m.away_team }}</div>
             </div>
             <div class="timeline"><div class="bar"></div><div class="fill" data-role="fill" style="width:{% widthratio m.minute 90 100 %}%"></div><div data-role="events"></div></div>
-            <div class="meta"><span data-role="ht">{% if m.ht_home is not None %}HT {{ m.ht_home }}-{{ m.ht_away }}{% endif %}</span><span data-role="status">{% if m.is_suspended %}⛔ Suspended{% elif m.is_live %}🔴 In play · odds update live{% else %}{{ m.market_count }} markets{% endif %}</span></div>
+            <div class="meta"><span data-role="ht">{% if m.ht_home is not None %}HT {{ m.ht_home }}-{{ m.ht_away }}{% endif %}</span><span data-role="status">{% if m.awaiting_result %}⏳ Full time — awaiting official result{% elif m.is_suspended %}⛔ Suspended{% elif m.is_live %}🔴 In play · odds update live{% else %}{{ m.market_count }} markets{% endif %}</span></div>
         </div>
-        <div id="markets" class="mrow-free" data-match="{{ m.id }}" data-home="{{ m.home_team }}" data-away="{{ m.away_team }}">
+        {% if groups %}
+        <nav class="mp-tabs" id="mpTabs" aria-label="Market groups">
+            <button type="button" class="on" data-group="all">All</button>
+            {% for group, mks in groups %}<button type="button" data-group="{{ group|slugify }}">{{ group }}</button>{% endfor %}
+        </nav>
+        {% endif %}
+        <div id="markets" data-match="{{ m.id }}" data-home="{{ m.home_team }}" data-away="{{ m.away_team }}" data-live="{{ m.is_live|yesno:'1,0' }}">
             {% for group, mks in groups %}
-                <div class="market-group-title">{{ group }}</div>
+            <section class="mp-group" data-group="{{ group|slugify }}">
+                <h3 class="mp-group-title">{{ group }}</h3>
                 {% for key, label, picks in mks %}
-                <details class="market" {% if forloop.parentloop.first or key == 'ou_2.5' %}open{% endif %} data-mkey="{{ key }}">
+                <details class="market" {% if forloop.parentloop.first or key == 'ou_2.5' or key == 'btts' %}open{% endif %} data-mkey="{{ key }}">
                     <summary>{{ label }}</summary>
-                    <div class="picks">
+                    <div class="picks {% if picks|length > 3 %}many{% elif picks|length == 2 %}two{% endif %}">
                         {% for pick, plabel, price in picks %}
                         <button type="button" class="ob {% if not price %}locked{% endif %}" data-market="{{ key }}" data-pick="{{ pick }}" data-mlabel="{{ label }}" data-plabel="{{ plabel }}" {% if not price %}disabled{% endif %}>
                             <span class="pl">{{ plabel }}</span><span class="pv">{{ price|default:"" }}</span></button>
@@ -34,6 +94,9 @@
                     </div>
                 </details>
                 {% endfor %}
+            </section>
+            {% empty %}
+            <div class="card empty">{% if m.awaiting_result %}Full time — waiting for the official result, then bets settle.{% elif m.status == 'finished' %}Full time — markets are settled.{% else %}No markets open right now.{% endif %}</div>
             {% endfor %}
         </div>
     </section>
@@ -43,6 +106,18 @@
 {% endblock %}
 {% block extra_js %}
 <script>window.SPORTS = { liveUrl: "{% url 'sports:api_live' %}", full: {{ m.id }} };</script>
-<script src="{% static 'js/sports-live.js' %}"></script>
-<script src="{% static 'js/betslip.js' %}"></script>
+<script src="{% asset 'js/sports-live.js' %}"></script>
+<script src="{% asset 'js/betslip.js' %}"></script>
+<script>
+(function () {   // market-group tabs
+    const tabs = document.getElementById("mpTabs");
+    if (!tabs) return;
+    tabs.addEventListener("click", (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+        document.querySelectorAll(".mp-group").forEach((g) => { g.hidden = b.dataset.group !== "all" && g.dataset.group !== b.dataset.group; });
+        if (b.dataset.group !== "all") document.querySelectorAll(".mp-group:not([hidden]) details.market").forEach((d) => { d.open = true; });
+    });
+})();
+</script>
 {% endblock %}

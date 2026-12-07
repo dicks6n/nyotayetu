@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nyota Yetu Aviator client
+   Nyenyezi Bet Aviator client
    The server is the source of truth (round timing, crash point, settlement).
    This script syncs with /aviator/api/state/, animates the flight locally from the
    server's take-off timestamp, and drives the two bet panels.
@@ -97,19 +97,18 @@
  <clipPath id="body"><path d="M10 30 C20 21 70 17 97 23 C108 26 109 35 97 37 C70 43 22 40 10 30 Z"/></clipPath>
  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
 </defs>
-<path d="M16 29 L5 7 L19 7 L33 25 Z" fill="#BB0000" stroke="#fff" stroke-width="1.4"/>
-<path d="M9 12 L14 12 M8 17 L17 17" stroke="#000" stroke-width="2"/>
-<path d="M6 27 L22 27 L22 33 L4 33 Z" fill="#006600" stroke="#fff" stroke-width="1"/>
+<path d="M16 29 L5 7 L19 7 L33 25 Z" fill="#DE2010" stroke="#fff" stroke-width="1.4"/>
+<path d="M9 12 L14 12 M8 17 L17 17" stroke="#EF7D00" stroke-width="2"/>
+<path d="M6 27 L22 27 L22 33 L4 33 Z" fill="#198A00" stroke="#fff" stroke-width="1"/>
 <g clip-path="url(#body)">
-  <rect x="0" y="15" width="120" height="8.4" fill="#000"/><rect x="0" y="23.4" width="120" height="1.6" fill="#fff"/>
-  <rect x="0" y="25" width="120" height="8.4" fill="#BB0000"/><rect x="0" y="33.4" width="120" height="1.6" fill="#fff"/>
-  <rect x="0" y="35" width="120" height="10" fill="#006600"/>
+  <rect x="0" y="15" width="120" height="30" fill="#198A00"/>
+  <rect x="18" y="15" width="7" height="30" fill="#DE2010"/><rect x="25" y="15" width="7" height="30" fill="#000"/><rect x="32" y="15" width="7" height="30" fill="#EF7D00"/>
   <rect x="0" y="15" width="120" height="30" fill="url(#sheen)"/>
 </g>
 <path d="M10 30 C20 21 70 17 97 23 C108 26 109 35 97 37 C70 43 22 40 10 30 Z" fill="none" stroke="#fff" stroke-width="1.6"/>
 <path d="M66 22 C71 12 84 12 89 23 Z" fill="#e8f7ff" stroke="#fff" stroke-width="1"/>
-<path d="M44 32 L72 32 L60 54 L47 54 Z" fill="#006600" stroke="#fff" stroke-width="1.4"/>
-<path d="M49 26 L67 25 L61 9 L53 9 Z" fill="#BB0000" stroke="#fff" stroke-width="1.2"/>
+<path d="M44 32 L72 32 L60 54 L47 54 Z" fill="#198A00" stroke="#fff" stroke-width="1.4"/>
+<path d="M49 26 L67 25 L61 9 L53 9 Z" fill="#DE2010" stroke="#fff" stroke-width="1.2"/>
 <path d="M57 13l1.3 2.8 3 .3-2.3 2 .7 3-2.7-1.6-2.7 1.6.7-3-2.3-2 3-.3z" fill="#fff"/>
 <circle cx="103" cy="30" r="5.5" fill="#fff"/><circle cx="103" cy="30" r="2.3" fill="#000"/>
 </svg>`);
@@ -178,7 +177,7 @@
             ctx.beginPath(); ctx.moveTo(0, 0);
             ctx.arc(0, 0, Math.max(W, H) * 1.6, a, a + Math.PI / rays / 1.6);
             ctx.closePath();
-            ctx.fillStyle = i % 2 ? "rgba(0, 160, 70,0.045)" : "rgba(224, 30, 30,0.03)";
+            ctx.fillStyle = i % 2 ? "rgba(45, 180, 0,0.045)" : "rgba(224, 30, 30,0.03)";
             ctx.fill();
         }
         ctx.restore();
@@ -248,18 +247,18 @@
             const fill = ctx.createLinearGradient(0, g.T, 0, H - g.B);
             const crashed = phase === "crashed";
             fill.addColorStop(0, crashed ? "rgba(224, 30, 30,0.35)" : "rgba(224, 30, 30,0.45)");
-            fill.addColorStop(1, "rgba(0, 160, 70,0.02)");
+            fill.addColorStop(1, "rgba(45, 180, 0,0.02)");
             ctx.beginPath(); ctx.moveTo(pts[0][0], H - g.B);
             pts.forEach(([x, y]) => ctx.lineTo(x, y));
             ctx.lineTo(last[0], H - g.B); ctx.closePath();
             ctx.fillStyle = fill; ctx.fill();
 
             const stroke = ctx.createLinearGradient(g.L, 0, last[0], 0);
-            stroke.addColorStop(0, crashed ? "#ff4d4d" : "#006600");
-            stroke.addColorStop(0.5, crashed ? "#e01e1e" : "#ffffff");
-            stroke.addColorStop(1, crashed ? "#bb0000" : "#e01e1e");
+            stroke.addColorStop(0, crashed ? "#ff4d4d" : "#198A00");
+            stroke.addColorStop(0.5, crashed ? "#F0402A" : "#ffffff");
+            stroke.addColorStop(1, crashed ? "#DE2010" : "#F0402A");
             ctx.save();
-            ctx.shadowColor = crashed ? "#e01e1e" : "#ffffff"; ctx.shadowBlur = 18 * dpr;
+            ctx.shadowColor = crashed ? "#F0402A" : "#ffffff"; ctx.shadowBlur = 18 * dpr;
             ctx.lineWidth = 4 * dpr; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = stroke;
             ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
             ctx.restore();
@@ -327,6 +326,8 @@
         renderHistory(s.history);
         if (betTab === "all") {
             $("#playersCount").textContent = s.stats.players;
+            const oc = document.getElementById("onlineCount");
+            if (oc) oc.textContent = s.stats.players;
             $("#totalBet").textContent = fmt(s.stats.total);
             renderBets(s.bets);
         }
@@ -358,7 +359,7 @@
         ).join("");
     }
 
-    const AVATAR = ["#BB0000", "#006600", "#000000", "#3a3a3a"];
+    const AVATAR = ["#DE2010", "#198A00", "#000000", "#3a3a3a"];
     function hueOf(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 997; return AVATAR[h % AVATAR.length]; }
     function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
     function betRow(b) {

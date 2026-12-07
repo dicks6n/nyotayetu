@@ -149,8 +149,10 @@ def place_bet(user, amount, panel=1, auto_cashout=None) -> AviatorBet:
         raise GameError("Invalid amount")
     if panel not in (1, 2):
         raise GameError("Invalid bet panel")
-    if amount < CFG["MIN_BET"] or amount > CFG["MAX_BET"]:
-        raise GameError(f"Bet must be between {CFG['MIN_BET']} and {CFG['MAX_BET']:,}")
+    try:
+        amount = wallet.validate_stake(user, amount, CFG["MIN_BET"], CFG["MAX_BET"])
+    except wallet.StakeError as exc:
+        raise GameError(str(exc))
     if auto is not None and auto < Decimal("1.01"):
         raise GameError("Auto cash out must be at least 1.01x")
 

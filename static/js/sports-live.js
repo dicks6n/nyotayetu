@@ -29,14 +29,15 @@
         const prev = last[id];
         const scored = prev && (prev.score[0] !== st.score[0] || prev.score[1] !== st.score[1]);
         containers().filter((el) => el.dataset.match === String(id)).forEach((el) => {
-            el.classList.toggle("suspended", st.suspended && el.classList.contains("mrow"));
+            el.classList.toggle("suspended", st.suspended && !st.awaiting && el.classList.contains("mrow"));
+            el.classList.toggle("awaiting", !!st.awaiting && el.classList.contains("mrow"));
             if (el.classList.contains("mrow")) el.classList.toggle("done", st.status === "finished" || st.status === "cancelled");
             if (scored && el.classList.contains("mrow")) { el.classList.remove("goal"); void el.offsetWidth; el.classList.add("goal"); }
             const live = st.status === "live", done = st.status === "finished";
             const q = (r) => el.querySelector(`[data-role="${r}"]`);
             if (el.classList.contains("mrow") && (live || done)) {
                 const when = q("when");
-                when.innerHTML = done ? '<span class="fs-ft">FT</span>'
+                when.innerHTML = done || st.awaiting ? '<span class="fs-ft">FT</span>'
                     : `<span class="fs-live">${st.period === "HT" ? "HT" : st.minute + "<i>'</i>"}</span>`;
                 el.querySelectorAll(".teams a").forEach((a, i) => {
                     let b = a.querySelector("b");
@@ -46,16 +47,18 @@
                 });
             }
             if (el.id === "board") {
+                const vs = q("vs");
+                if ((live || done) && vs) vs.outerHTML = '<div class="nums"><span data-role="sh">0</span>:<span data-role="sa">0</span></div>';
                 if (live || done) { q("sh").textContent = st.score[0] ?? 0; q("sa").textContent = st.score[1] ?? 0; }
                 const clock = q("clock");
                 clock.classList.toggle("pre", !live);
-                if (live) clock.textContent = st.period === "HT" ? "HALF TIME" : st.minute + "'";
+                if (live) clock.textContent = st.awaiting ? "FULL TIME" : st.period === "HT" ? "HALF TIME" : st.minute + "'";
                 if (done) clock.textContent = "FULL TIME";
                 q("fill").style.width = Math.min(100, st.minute / 90 * 100) + "%";
                 q("events").innerHTML = st.events.map((e) =>
                     `<span class="ev" style="left:${Math.min(100, e.minute / 90 * 100)}%" title="${e.minute}' goal">${e.team === "home" ? "⚽" : "🥅"}</span>`).join("");
                 if (st.ht[0] !== null) q("ht").textContent = `HT ${st.ht[0]}-${st.ht[1]}`;
-                q("status").textContent = st.suspended ? "⛔ Suspended — goal!" : live ? "🔴 In play · odds update live" : done ? "Full time — bets settled" : `${st.markets} markets`;
+                q("status").textContent = st.awaiting ? "⏳ Full time — awaiting official result" : st.suspended ? "⛔ Suspended — goal!" : live ? "🔴 In play · odds update live" : done ? "Full time — bets settled" : `${st.markets} markets`;
                 if (scored) { Luma.toast(`⚽ GOAL! ${el.dataset.home} ${st.score[0]} - ${st.score[1]} ${el.dataset.away}`, "win"); }
             }
             el.querySelectorAll(".ob[data-market]").forEach((btn) => {

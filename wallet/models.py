@@ -25,8 +25,12 @@ class Transaction(models.Model):
         SPORTS_REFUND = "sports_refund", "Sports refund"
         CASINO_BET = "casino_bet", "Casino bet"
         CASINO_WIN = "casino_win", "Casino win"
+        LIVE_BET = "live_bet", "Live casino bet"
+        LIVE_WIN = "live_win", "Live casino win"
+        LIVE_REFUND = "live_refund", "Live casino refund"
         BONUS = "bonus", "Bonus"
         CASHBACK = "cashback", "Cashback"
+        EXCISE_DUTY = "excise_duty", "Deposit tax"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -53,3 +57,65 @@ class Transaction(models.Model):
     @property
     def is_credit(self):
         return self.amount >= 0
+
+
+class TaxRecord(models.Model):
+    """Tax collected on behalf of the tax authority (settings.TAX). Not house money: it is owed until remitted."""
+    class Kind(models.TextChoices):
+        EXCISE = "excise", "Tax on deposit"
+        WHT = "wht", "Withholding tax on withdrawal"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="tax_records")
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    transaction = models.ForeignKey(Transaction, on_delete=models.PROTECT, related_name="tax_records")
+    base_amount = models.DecimalField(max_digits=14, decimal_places=2, help_text="Gross deposit / withdrawal")
+    rate_percent = models.DecimalField(max_digits=5, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    net_amount = models.DecimalField(max_digits=14, decimal_places=2, help_text="Credited to wallet / paid to Airtel Money")
+    voided = models.BooleanField(default=False, help_text="Withdrawal failed and was refunded — nothing owed")
+    remitted_at = models.DateTimeField(null=True, blank=True)
+    remittance_ref = models.CharField(max_length=64, blank=True, help_text="Tax authority payment reference")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["kind", "remitted_at", "voided"])]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} {self.tax_amount} ({self.user})"
+
+
+class MobilePayment(models.Model):
+    """One Airtel Money request (deposit = collection, withdrawal = disbursement). `reference` is the
+    transaction id we send to Airtel, so callbacks and status checks find it again."""
+    class Direction(models.TextChoices):
+        DEPOSIT = "deposit", "Deposit"
+        WITHDRAWAL = "withdrawal", "Withdrawal"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for Airtel"
+        APPROVAL = "approval", "Needs staff approval"
+        SUCCESS = "success", "Completed"
+        FAILED = "failed", "Failed"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="mobile_payments")
+    direction = models.CharField(max_length=10, choices=Direction.choices)
+    provider = models.CharField(max_length=12, default="airtel")
+    msisdn = models.CharField(max_length=15)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, help_text="Deposit: what the player pays. "
+                                                                             "Withdrawal: what is sent to their phone.")
+    reference = models.CharField(max_length=40, unique=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    provider_ref = models.CharField(max_length=64, blank=True, help_text="Airtel Money transaction id")
+    message = models.CharField(max_length=255, blank=True)
+    transaction = models.ForeignKey(Transaction, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="mobile_payments")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "direction"])]
+
+    def __str__(self):
+        return f"{self.get_direction_display()} {self.amount} {self.msisdn} ({self.status})"

@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 from aviator.engine import mask
 from wallet.services import get_wallet
 
-from . import games, services
+from . import arcade, games, services
 from .models import CasinoBet, SeedPair
 
 CFG = settings.CASINO
@@ -40,8 +40,37 @@ def _ctx(request, game, **extra):
 
 
 # ----------------------------------------------------------------------------- pages
+CATEGORIES = [("all", "🔥 All games"), ("crash", "✈️ Crash"), ("slots", "🎰 Slots"), ("live", "🎥 Live"),
+              ("originals", "💎 Originals"), ("table", "🃏 Table & cards"), ("dice", "🎲 Dice"),
+              ("lotto", "🎟️ Lotto & scratch"), ("racing", "🏇 Racing")]
+CLASSIC_CATEGORY = {"dice": "originals", "mines": "originals", "plinko": "originals", "wheel": "originals",
+                    "roulette": "table", "blackjack": "table", "baccarat": "table"}
+
+
+def catalogue():
+    """Every game on the site, for the lobby: Aviator, the classic casino games, the arcade and live tables."""
+    from django.urls import reverse
+    from livecasino.models import LiveTable
+    edge = 100 - CFG["HOUSE_EDGE_PERCENT"]
+    games = [{"slug": "aviator", "name": "Aviator", "icon": "✈️", "tag": "Live multiplayer crash", "hue": 20,
+              "category": "crash", "href": reverse("core:home"), "badge": "HOT",
+              "blurb": "Cash out before the plane flies away."}]
+    games += [{**g, "category": CLASSIC_CATEGORY[g["slug"]], "href": reverse(g["url"]), "badge": "",
+               "rtp": edge} for g in GAMES]
+    games += [{**arcade_card(g), "href": arcade_card(g)["url"], "badge": "NEW"} for g in arcade.REGISTRY.values()]
+    icons = {"roulette": "🎡", "baccarat": "👑", "sicbo": "🎲", "andar_bahar": "🃏"}
+    games += [{"slug": t.slug, "name": t.name, "icon": icons.get(t.game, "🎥"), "tag": "Live · shared rounds", "hue": 150,
+               "category": "live", "href": reverse("live:table", args=[t.slug]), "badge": "LIVE", "blurb": t.tagline}
+              for t in LiveTable.objects.filter(is_active=True).exclude(game=LiveTable.Game.PROVIDER)]
+    return games
+
+
 def lobby(request):
-    return render(request, "casino/lobby.html", {"games": GAMES, "rtp": 100 - CFG["HOUSE_EDGE_PERCENT"]})
+    games = catalogue()
+    counts = {key: (len(games) if key == "all" else sum(g["category"] == key for g in games)) for key, _ in CATEGORIES}
+    return render(request, "casino/lobby.html", {
+        "games": games, "categories": [(k, label, counts[k]) for k, label in CATEGORIES if counts[k]],
+        "active": request.GET.get("cat", "all"), "total": len(games)})
 
 
 def dice(request):
@@ -120,6 +149,12 @@ def serialize(bet, viewer=None):
             n = len(result["revealed"])
             data["next_multiplier"] = str(games.mines_multiplier(bet.params["mines"], n + 1)) \
                 if n < games.MINES_TILES - bet.params["mines"] else None
+    game = arcade.REGISTRY.get(bet.game)
+    if game is not None and game.kind == "steps":
+        done = bet.status != CasinoBet.Status.ACTIVE
+        result = game.public(bet.result, bet.params, done)   # unplayed outcomes stay secret until the end
+        if not done and hasattr(game, "mult_at"):
+            data["next_multiplier"] = str(game.mult_at(bet.params, bet.result["step"] + 1))
     data["result"] = result
     return data
 
@@ -218,9 +253,71 @@ def api_feed(request):
     """Recent settled bets for a game (all players, masked) plus the viewer's own."""
     game = request.GET.get("game")
     qs = CasinoBet.objects.exclude(status=CasinoBet.Status.ACTIVE).select_related("user")
-    if game in CasinoBet.Game.values:
+    if game in CasinoBet.Game.values or game in arcade.REGISTRY:
         qs = qs.filter(game=game)
     viewer = request.user if request.user.is_authenticated else None
     mine = qs.filter(user=viewer)[:15] if viewer else []
     return JsonResponse({"all": [serialize(b, viewer) for b in qs[:20]],
                          "mine": [serialize(b, viewer) for b in mine]})
+
+
+# ----------------------------------------------------------------------------- Arcade games (casino/arcade.py)
+def arcade_card(g):
+    return {"slug": g.slug, "name": g.name, "icon": g.icon, "tag": g.tag, "blurb": g.blurb, "hue": g.hue,
+            "category": g.category, "family": g.family, "kind": g.kind, "url": f"/casino/play/{g.slug}/"}
+
+
+def arcade_page(request, slug):
+    g = arcade.REGISTRY.get(slug)
+    if g is None:
+        from django.http import Http404
+        raise Http404("Unknown game")
+    rtp = round(g.rtp() * 100, 2)
+    return render(request, "casino/arcade.html", {
+        "game": arcade_card(g), "cfg": CFG, "rtp": f"{rtp:g}",
+        "config": {"slug": g.slug, "name": g.name, "family": g.family, "kind": g.kind, "info": g.info(),
+                   "minBet": CFG["MIN_BET"], "maxBet": CFG["MAX_BET"]}})
+
+
+def _arcade_api(fn):
+    @wraps(fn)
+    def wrapped(request, slug):
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "Please log in to play", "login": True}, status=401)
+        try:
+            data = json.loads(request.body or "{}") if request.method == "POST" else {}
+            bet = fn(request, slug, data)
+        except (services.CasinoError, ValueError, TypeError, KeyError) as exc:
+            return JsonResponse({"error": str(exc) or "Invalid request"}, status=400)
+        return JsonResponse({"bet": serialize(bet, request.user) if bet else None,
+                             "balance": str(get_wallet(request.user).balance)})
+    return wrapped
+
+
+@require_POST
+@_arcade_api
+def api_arcade_play(request, slug, d):
+    return services.arcade_play(request.user, slug, d.get("amount"), d.get("params"))
+
+
+@require_POST
+@_arcade_api
+def api_arcade_start(request, slug, d):
+    return services.arcade_start(request.user, slug, d.get("amount"), d.get("params"))
+
+
+@require_POST
+@_arcade_api
+def api_arcade_act(request, slug, d):
+    return services.arcade_act(request.user, slug, d.get("action", ""), d.get("data") or {})
+
+
+@require_POST
+@_arcade_api
+def api_arcade_cashout(request, slug, d):
+    return services.arcade_cashout(request.user, slug)
+
+
+@_arcade_api
+def api_arcade_state(request, slug, d):
+    return services.arcade_active(request.user, slug)

@@ -1,3 +1,4 @@
+import json
 import math
 import random
 from decimal import Decimal
@@ -86,10 +87,10 @@ class ServiceTests(TestCase):
 
     def test_instant_games_settle_and_ledger_balances(self):
         for _ in range(30):
-            services.play_dice(self.user, 10, 50.5, True)
-            services.play_plinko(self.user, 10, 16, "high")
-            services.play_wheel(self.user, 10, "medium")
-        staked = Decimal(900)
+            services.play_dice(self.user, 20, 50.5, True)
+            services.play_plinko(self.user, 20, 16, "high")
+            services.play_wheel(self.user, 20, "medium")
+        staked = Decimal(1800)
         paid = sum(b.payout for b in CasinoBet.objects.filter(user=self.user))
         assert self.bal() == Decimal(10000) - staked + paid
         nonces = list(CasinoBet.objects.filter(user=self.user).order_by("nonce").values_list("nonce", flat=True))
@@ -159,7 +160,7 @@ class ServiceTests(TestCase):
         staked = paid = Decimal(0)
         for i in range(3000):
             with mock.patch("casino.fair.floats", return_value=[rng.random() for _ in range(60)]):
-                bet = services.bj_start(self.user, 10)
+                bet = services.bj_start(self.user, 20)
                 while bet.status == "active":
                     res = bet.result
                     h = res["hands"][res["current"]]
@@ -178,3 +179,80 @@ class ServiceTests(TestCase):
                 wallet.credit(self.user, 10000, Transaction.Kind.DEPOSIT)
         rtp = float(paid / staked)
         assert 0.9 < rtp < 1.03, rtp
+
+
+class ArcadeTests(TestCase):
+    SAMPLE = {"limbo": {"target": "2"}, "coin-flip": {"side": "heads"}, "rock-paper-scissors": {"hand": "rock"},
+              "lucky-number": {"number": 7}, "mystery-box": {"risk": "high", "box": "2"},
+              "dragon-tiger": {"bet": "tie"}, "lucky-7": {"bet": "seven"}, "dice-duel": {"side": "you"},
+              "craps": {"bet": "pass"}, "keno": {"picks": [1, 5, 9, 13, 22]}, "lotto-649": {"picks": [3, 11, 19, 27, 35, 49]},
+              "derby-dash": {"runner": 2}, "dog-sprint": {"runner": 0},
+              "mini-roulette": {"chips": {"red": 5, "n:7": 2}}, "american-roulette": {"chips": {"n:37": 3, "dozen:2": 4}},
+              "sic-bo": {"chips": {"big": 5, "total:10": 1, "single:6": 2}}}
+
+    def setUp(self):
+        from wallet.services import credit, get_wallet
+        self.user = User.objects.create_user("arcade", password="x")
+        credit(self.user, 100000, Transaction.Kind.DEPOSIT)
+        self.bal = lambda: get_wallet(self.user).balance
+
+    def test_catalogue_and_rtps(self):
+        from casino import arcade
+        assert len(arcade.REGISTRY) >= 37
+        for slug, g in arcade.REGISTRY.items():
+            assert 0.9 <= g.rtp() <= 0.99, slug                  # always a house edge, never a player edge
+            assert self.client.get(f"/casino/play/{slug}/").status_code == 200, slug
+
+    def test_every_instant_game_settles_and_pays_correctly(self):
+        from casino import arcade, fair
+        for slug, g in arcade.REGISTRY.items():
+            if g.kind != "instant":
+                continue
+            before = self.bal()
+            bet = services.arcade_play(self.user, slug, 10, self.SAMPLE.get(slug, {}))
+            assert bet.status in ("won", "lost"), slug
+            assert self.bal() == before - bet.amount + bet.payout, slug
+            # provably fair: the stored seed pair + nonce reproduce the same result
+            fs = fair.floats(bet.seed_pair.server_seed, bet.seed_pair.client_seed, bet.nonce, g.nfloats(bet.params))
+            assert g.play(fs, bet.params)[1] == bet.result, slug
+
+    def test_chip_games_stake_is_the_sum_of_chips(self):
+        before = self.bal()
+        bet = services.arcade_play(self.user, "american-roulette", None, {"chips": {"red": 5, "black": 5}})
+        assert bet.amount == 10 and self.bal() == before - 10 + bet.payout
+        with self.assertRaises(services.CasinoError):
+            services.arcade_play(self.user, "mini-roulette", None, {"chips": {"n:99": 5}})
+
+    def test_step_games_hide_the_future_and_cash_out(self):
+        from casino.views import serialize
+        bet = services.arcade_start(self.user, "tower", 10, {"mode": "easy"})
+        assert "bombs" not in json.dumps(serialize(bet, self.user)["result"]) or serialize(bet, self.user)["result"]["bombs"] == []
+        safe = [c for c in range(4) if c not in bet.result["bombs"][0]][0]
+        bet = services.arcade_act(self.user, "tower", "pick", {"col": safe})
+        assert bet.status == "active" and bet.multiplier > 1
+        assert len(serialize(bet, self.user)["result"]["bombs"]) == 1            # only floors already played
+        before = self.bal()
+        bet = services.arcade_cashout(self.user, "tower")
+        assert bet.status == "won" and self.bal() == before + bet.payout
+        with self.assertRaises(services.CasinoError):
+            services.arcade_cashout(self.user, "tower")
+
+    def test_hilo_and_video_poker(self):
+        bet = services.arcade_start(self.user, "hi-lo", 10, {})
+        from casino.views import serialize
+        assert len(serialize(bet, self.user)["result"]["cards"]) == 1                # only the face-up card
+        bet = services.arcade_act(self.user, "hi-lo", "skip", {})
+        assert bet.status == "active"
+        bet = services.arcade_start(self.user, "video-poker", 10, {})
+        bet = services.arcade_act(self.user, "video-poker", "draw", {"held": [0, 1]})
+        assert bet.status in ("won", "lost") and bet.result["hand"][:2] == bet.result["deck"][:2]
+
+    def test_api(self):
+        self.client.force_login(self.user)
+        r = self.client.post("/casino/api/x/lucky-sevens/play/", json.dumps({"amount": 5, "params": {}}),
+                             content_type="application/json")
+        assert r.status_code == 200 and r.json()["bet"]["game"] == "lucky-sevens"
+        r = self.client.post("/casino/api/x/penalty-kicks/start/", json.dumps({"amount": 5}), content_type="application/json")
+        assert r.status_code == 200 and r.json()["bet"]["next_multiplier"]
+        r = self.client.post("/casino/api/x/penalty-kicks/act/", json.dumps({"data": {"zone": 9}}), content_type="application/json")
+        assert r.status_code == 400

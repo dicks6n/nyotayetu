@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+{% block title %}{{ t.name }} · Live casino{% endblock %}
+{% block body_class %}page-live{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% asset 'css/live.css' %}">{% endblock %}
+{% block content %}
+<div class="lt lt-{{ t.game }}" id="lt">
+    <div class="lt-stage" id="stage">
+        <div class="lt-studio" aria-hidden="true"><span class="lt-lamp l1"></span><span class="lt-lamp l2"></span><span class="lt-lamp l3"></span>
+            <div class="lt-sign"><b>{{ t.name }}</b><small>NYENYEZI LIVE</small></div></div>
+        <div class="lt-felt" aria-hidden="true"></div>
+        <div class="lt-scene" id="scene"></div>
+
+        <div class="lt-top">
+            <a class="lt-x" href="{% url 'live:lobby' %}" aria-label="Back to the lobby">✕</a>
+            <div class="lt-title"><b>{{ t.name }}</b><span class="lt-lim">{{ CURRENCY }} {{ t.min_bet|floatformat:0|intcomma }}–{{ t.max_bet|floatformat:0|intcomma }}</span></div>
+            <div class="lt-tools">
+                <span class="lt-count" id="counts" title="Watching now · betting this round">👁 0</span>
+                <button type="button" id="infoBtn" aria-label="Rules, payouts and fairness">ⓘ</button>
+                <button type="button" id="fullBtn" aria-label="Full screen">⛶</button>
+            </div>
+        </div>
+
+        <div class="lt-timer" id="timer"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" id="timerArc" cx="32" cy="32" r="28"/></svg><b id="timerNum">–</b></div>
+        <div class="lt-banner" id="banner"></div>
+        <div class="lt-win" id="win"></div>
+        <div class="lt-hist" id="hist"></div>
+    </div>
+
+    <div class="lt-rack" id="rack">
+        <button type="button" class="lt-act" id="undoBtn" title="Undo">↶</button>
+        <div class="lt-chips" id="chips"></div>
+        <button type="button" class="lt-act" id="doubleBtn" title="Double">×2</button>
+        <button type="button" class="lt-act" id="rebetBtn" title="Repeat last round's bets">⟲</button>
+        <button type="button" class="lt-act" id="clearBtn" title="Clear">🗑</button>
+    </div>
+
+    <div class="lt-boardwrap">
+        {% if t.game == 'roulette' %}<div class="lt-race-toggle"><button type="button" id="raceBtn">Racetrack ⇅</button></div>{% endif %}
+        <div class="lt-board" id="board"></div>
+        <div class="lt-overlay" id="overlay"></div>
+    </div>
+
+    <div class="lt-foot">
+        <span>Balance <b id="ltBal">{% if user.is_authenticated %}{{ CURRENCY }} {{ balance|floatformat:2|intcomma }}{% else %}—{% endif %}</b></span>
+        <span>Total bet <b id="ltTotal">{{ CURRENCY }} 0</b></span>
+        <span class="lt-round">Round <b id="ltRound">–</b></span>
+        {% if not user.is_authenticated %}<a class="btn btn-gold btn-sm" href="{% url 'accounts:login' %}?next={{ request.path }}">Log in to play</a>{% endif %}
+    </div>
+
+    <dialog class="lt-info" id="info">
+        <form method="dialog"><button class="lt-x" aria-label="Close">✕</button></form>
+        <h3>{{ t.name }}</h3>
+        <p class="muted">An automated live table: every player at this table shares the same rounds and results.</p>
+        {% if t.game == 'roulette' %}
+            <p>European single-zero wheel. Place chips on numbers or outside bets; the <b>Racetrack</b> adds neighbour bets (a number and two either side) and the classic call bets — Tiers, Orphelins, Voisins du zéro and Jeu zéro.</p>
+        {% elif t.game == 'baccarat' %}
+            <p>Punto banco. Closest to 9 wins; third cards follow the fixed tableau. Banker pays 0.95:1, Player 1:1, Tie 8:1 (Player/Banker bets are returned on a tie), pairs 11:1.</p>
+        {% elif t.game == 'sicbo' %}
+            <p>Three dice are shaken. Small (4–10) and Big (11–17), Odd and Even pay 1:1 and lose on any triple. Totals pay as shown, single numbers pay 1:1 per matching die (3:1 for three), any triple 30:1.</p>
+        {% else %}
+            <p>A joker card is dealt face up before bets close. Cards are then dealt alternately to Andar (first) and Bahar until one matches the joker's rank. Andar pays 0.9:1, Bahar 1:1.</p>
+        {% endif %}
+        <table class="lt-rtp"><thead><tr><th>Bet</th><th>Return to player</th></tr></thead>
+            <tbody>{% for name, rtp in rtp %}<tr><td>{{ name }}</td><td>{{ rtp|floatformat:2 }}%</td></tr>{% endfor %}</tbody></table>
+        <h4>Provably fair</h4>
+        <p class="muted">Each result comes from <code>HMAC_SHA256(server_seed, "{{ t.slug }}:&lt;round&gt;:&lt;cursor&gt;")</code>. The seed's SHA-256 hash is published before bets close and the seed itself afterwards.</p>
+        <p class="lt-seed">This round's hash: <code id="seedHash">–</code></p>
+        <p class="lt-seed" id="prevSeed"></p>
+        <p class="muted small">18+ · Play responsibly. Minimum stake {{ CURRENCY }} {{ t.min_bet|floatformat:0 }} per bet.</p>
+    </dialog>
+</div>
+{{ config|json_script:"liveCfg" }}
+{% endblock %}
+{% block extra_js %}
+<script src="{% asset 'js/live-table.js' %}"></script>
+{% endblock %}

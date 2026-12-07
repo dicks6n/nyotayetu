@@ -1,16 +1,40 @@
 {% extends 'base.html' %}
 {% block title %}Withdraw{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    const box = document.getElementById("taxBox"), input = document.getElementById("id_amount");
+    if (!box) return;
+    const rate = Number(box.dataset.rate) / 100;
+    const paint = () => {
+        const g = Math.max(0, Number(input.value) || 0), t = Math.round(g * rate * 100) / 100;
+        document.getElementById("tGross").textContent = Luma.fmt(g);
+        document.getElementById("tTax").textContent = "-" + Luma.fmt(t);
+        document.getElementById("tNet").textContent = Luma.fmt(g - t);
+    };
+    input.addEventListener("input", paint); paint();
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="form-wrap">
-    <div class="card card-pad" style="padding:28px">
-        <div style="text-align:center;font-size:44px">🪄</div>
+    <div class="card card-pad pay-card">
+        <div class="airtel-badge"><span class="airtel-mark">airtel</span><b>money</b></div>
         <h1 class="page-title" style="text-align:center">Withdraw</h1>
         <p class="page-sub" style="text-align:center">Available: <b class="text-gold">{{ CURRENCY }} {{ balance|floatformat:2 }}</b></p>
         <form method="post">{% csrf_token %}
             {% include '_field.html' with field=form.phone %}
             {% include '_field.html' with field=form.amount %}
-            <button class="btn btn-magic btn-block" style="padding:14px">Request withdrawal</button>
+            {% if tax_rate %}
+            <div class="card card-pad tax-box" id="taxBox" data-rate="{{ tax_rate }}">
+                <div class="slip-row"><span>Taken from your wallet</span><b id="tGross">0.00</b></div>
+                <div class="slip-row"><span>Withholding tax {{ tax_rate }}% ({{ authority }})</span><b class="text-red" id="tTax">-0.00</b></div>
+                <div class="slip-row win"><span>You receive on Airtel Money</span><b id="tNet">0.00</b></div>
+            </div>
+            {% endif %}
+            <button class="btn btn-magic btn-block" style="padding:14px">Withdraw to Airtel Money</button>
         </form>
+        <p class="form-foot" style="font-size:12px">Paid to your Airtel Money wallet. Min {{ CURRENCY }} {{ MIN_WITHDRAWAL }} · max {{ CURRENCY }} {{ MAX_WITHDRAWAL }} per withdrawal.</p>
     </div>
 </div>
 {% endblock %}
