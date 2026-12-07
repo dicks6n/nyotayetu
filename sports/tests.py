@@ -16,6 +16,7 @@ from . import live, markets, services
 from .models import League, Match, SportsBet
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class SlipTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("punter", password="x")
@@ -118,6 +119,7 @@ class SlipTests(TestCase):
         assert b.status == SportsBet.Status.VOID and b.payout == Decimal("50.00")
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class MarketTests(TestCase):
     def test_probabilities_are_consistent(self):
         pr = markets.probabilities(1.6, 1.1)
@@ -143,6 +145,7 @@ class MarketTests(TestCase):
         assert abs(lh - 1.8) < 0.15 and abs(la - 0.9) < 0.15
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class VirtualLeagueTests(TestCase):
     def test_virtual_match_plays_out_and_settles(self):
         user = User.objects.create_user("v", password="x")
@@ -173,6 +176,7 @@ class VirtualLeagueTests(TestCase):
         assert "script" not in str(data)
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class ApiFootballTests(TestCase):
     def fixture(self, status, elapsed=None, goals=(None, None), ht=(None, None), ft=(None, None)):
         return {"fixture": {"id": 999, "date": (timezone.now() + timedelta(hours=1)).isoformat(),
@@ -202,6 +206,7 @@ class ApiFootballTests(TestCase):
         assert m.status == Match.Status.FINISHED and bet.status == SportsBet.Status.WON
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class FlashscoreBoardTests(TestCase):
     @override_settings(DEMO_PAYMENTS=True)
     def setUp(self):
@@ -247,6 +252,7 @@ class FlashscoreBoardTests(TestCase):
         assert not Match.objects.live().filter(pk=m.pk).exists()
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class FeedLeagueConfigTests(TestCase):
     def test_league_selection(self):
         from .providers import api_football as feed

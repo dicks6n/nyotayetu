@@ -1,91 +1,154 @@
 /* ==========================================================================
-   NYENYEZI BET — "Copper Night" theme (Zambia)
-   Copper is the accent (Zambia's metal), emerald and red only where they mean something
-   (wins, live, losses). No flag stripes on the UI — the moving background stays as it is.
-   Loaded after main.css and overrides it.
+   NYOTA YETU — "Savannah Aurora" theme
+   One site for Kenya, Tanzania and Zambia: their colours blended into one sky, not three flags.
+     azure  #1EB4E6  (Tanzania's sea and sky)     copper #F28C28 (Zambia's copper)
+     crimson #E2233B (Kenya's red)                 gold #FFD23F / emerald #19A35B (shared savannah)
+   Loaded after main.css and overrides it. The animated background stays as it is.
    ========================================================================== */
 :root {
-    --copper: #EF7D00;
-    --copper-hi: #FFB347;
-    --copper-lo: #9A4410;
-    --emerald: #2DB400;
-    --gold: #FFB347;
-    --gold-2: #EF7D00;
-    --violet: #2DB400;
-    --magenta: #EF7D00;
-    --pink: #FFB347;
-    --flag-h: linear-gradient(90deg, #6e2d0c, #EF7D00 35%, #FFD28A 50%, #EF7D00 65%, #6e2d0c);   /* copper sheen, not a flag */
-    --beads: linear-gradient(90deg, transparent, #EF7D00, transparent);
-    --flag-v: linear-gradient(90deg, #9A4410, #EF7D00 60%, #FFD28A);
+    --azure: #1EB4E6;
+    --copper: #F28C28;
+    --copper-hi: #FFC46B;
+    --crimson: #E2233B;
+    --gold: #FFD23F;
+    --gold-2: #F28C28;
+    --emerald: #19A35B;
+    --night: #050B09;
+    --violet: #19A35B;
+    --magenta: #F28C28;
+    --pink: #FFC46B;
+    --aurora: linear-gradient(100deg, #1EB4E6 0%, #19A35B 28%, #FFD23F 50%, #F28C28 70%, #E2233B 100%);
+    --aurora-soft: linear-gradient(100deg, rgba(30, 180, 230, .55), rgba(25, 163, 91, .35) 30%, rgba(255, 210, 63, .35) 50%,
+                   rgba(242, 140, 40, .45) 70%, rgba(226, 35, 59, .55));
+    --flag-h: var(--aurora);
+    --flag-v: var(--aurora);
+    --beads: var(--aurora);
+    --panel: rgba(10, 18, 15, .72);
+    --border: rgba(255, 255, 255, .12);
+    --muted: #a9b6b0;
     --font-display: "Bungee", "Outfit", sans-serif;
 }
+body { background: radial-gradient(1200px 700px at -10% -10%, rgba(30, 180, 230, .16), transparent 60%),
+                    radial-gradient(1000px 700px at 110% 110%, rgba(226, 35, 59, .14), transparent 60%),
+                    radial-gradient(900px 600px at 50% 120%, rgba(242, 140, 40, .12), transparent 60%), var(--night); }
 
 /* ---------------------------------------------------------------- header & logo */
-.site-header { border-bottom: 0; }
-.site-header::after { height: 2px !important; bottom: -2px !important; background: var(--flag-h) !important; box-shadow: 0 0 18px rgba(239, 125, 0, .55) !important; }
+.site-header { background: rgba(5, 11, 9, .72) !important; border-bottom: 0; }
+.site-header::after { height: 2px !important; bottom: -2px !important; background: var(--aurora) !important;
+    box-shadow: 0 0 22px rgba(255, 210, 63, .45), 0 0 46px rgba(30, 180, 230, .25) !important; }
 .logo { gap: 10px; }
-.logo .logo-mark { width: 46px; height: 46px; flex: none; overflow: visible; filter: drop-shadow(0 0 10px rgba(239, 125, 0, .35)); }
+.logo .logo-mark { width: 46px; height: 46px; flex: none; overflow: visible; filter: drop-shadow(0 0 12px rgba(255, 196, 107, .45)); }
 .logo .w1 { color: #fff; text-shadow: none !important; }
-.logo .w2 { color: transparent !important; text-shadow: none !important;
-    background: linear-gradient(100deg, #EF7D00 0%, #FFB347 35%, #fff4dc 48%, #FFB347 60%, #EF7D00 100%);
-    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; animation: lmShine 5s ease-in-out infinite; }
+.logo .w2 { color: transparent !important; text-shadow: none !important; background: linear-gradient(100deg, #FFD23F, #F28C28 35%, #fff4dc 48%, #E2233B 62%, #1EB4E6 100%);
+    background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; animation: lmShine 6s ease-in-out infinite; }
 .lm-star { transform-origin: 32px 32px; animation: lmPulse 3.2s ease-in-out infinite; }
 .lm-tw { transform-box: fill-box; transform-origin: center; animation: lmTwinkle 2.8s ease-in-out infinite; }
 .logo:hover .lm-star { animation-duration: 1.2s; }
-@keyframes lmShine { 0%, 55% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
+@keyframes lmShine { 0%, 50% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
 @keyframes lmPulse { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.07) rotate(6deg); } }
 @keyframes lmTwinkle { 0%, 100% { opacity: 0; transform: scale(.3); } 40%, 60% { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .logo .w2, .lm-star, .lm-tw { animation: none; } .lm-tw { opacity: .8; } }
 @media (max-width: 600px) { .logo .logo-mark { width: 36px; height: 36px; } }
 
+/* country picker (visitors) */
+.cc-pick { position: relative; }
+.cc-pick summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .06); font-size: 14px; white-space: nowrap; }
+.cc-pick summary::-webkit-details-marker { display: none; }
+.cc-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; display: grid; gap: 4px; padding: 8px; min-width: 220px;
+    border-radius: 16px; background: rgba(8, 14, 12, .96); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 20px 50px rgba(0, 0, 0, .6); }
+.cc-menu button { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 0; background: transparent; color: #fff;
+    font: inherit; font-weight: 800; cursor: pointer; }
+.cc-menu button small { color: var(--muted); font-weight: 700; font-size: 12px; }
+.cc-menu button:hover, .cc-menu button.on { background: var(--aurora-soft); }
+@media (max-width: 600px) { .cc-pick summary { padding: 7px 9px; font-size: 12px; } .cc-pick summary b { display: none; } }
+
 /* ---------------------------------------------------------------- buttons, tabs, chips */
-.btn-gold { background: linear-gradient(160deg, #FFC06B, #EF7D00 50%, #A64A00) !important; color: #1b0d00 !important;
-    box-shadow: 0 6px 22px rgba(239, 125, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .5) !important; border: 0 !important; }
-.btn-gold:hover { filter: brightness(1.08); }
-.btn-magic { background: linear-gradient(160deg, #3CCB1A, #198A00) !important; box-shadow: 0 6px 22px rgba(25, 138, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .35) !important; border: 0 !important; }
-.btn-ghost { border-color: rgba(239, 125, 0, .35); }
-.btn-ghost:hover { border-color: var(--copper); background: rgba(239, 125, 0, .1); }
-.tab.active, .seg button.active, .chip:hover, .chip.active, .main-nav a.active, .sb-tabs a.active, .quickbar a.on {
-    background: linear-gradient(180deg, rgba(239, 125, 0, .95), rgba(166, 74, 0, .95)) !important; color: #fff !important;
-    box-shadow: 0 0 0 1px rgba(255, 179, 71, .55) inset, 0 4px 16px rgba(239, 125, 0, .3) !important; border-color: transparent !important; }
-.main-nav a.active { box-shadow: inset 0 -2px 0 #FFD28A, 0 4px 16px rgba(239, 125, 0, .3) !important; }
-.drawer-menu a.active { background: linear-gradient(90deg, rgba(239, 125, 0, .35), transparent); box-shadow: inset 3px 0 0 var(--copper); }
-.bet-row.won { background: linear-gradient(90deg, rgba(45, 180, 0, .14), transparent); }
+.btn-gold { position: relative; overflow: hidden; background: linear-gradient(135deg, #FFD23F, #F28C28 48%, #E2233B) !important; color: #1a0700 !important;
+    box-shadow: 0 8px 26px rgba(242, 140, 40, .45), inset 0 1px 0 rgba(255, 255, 255, .6) !important; border: 0 !important; }
+.btn-gold::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .55) 45%, transparent 60%);
+    transform: translateX(-120%); animation: btnSheen 4.5s ease-in-out infinite; pointer-events: none; }
+@keyframes btnSheen { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.btn-gold:hover { filter: brightness(1.08) saturate(1.1); }
+.btn-magic { background: linear-gradient(135deg, #1EB4E6, #19A35B) !important; box-shadow: 0 8px 26px rgba(30, 180, 230, .35), inset 0 1px 0 rgba(255, 255, 255, .4) !important; border: 0 !important; }
+.btn-ghost { border-color: rgba(255, 255, 255, .22); }
+.btn-ghost:hover { border-color: var(--gold); background: rgba(255, 210, 63, .08); }
+.tab.active, .seg button.active, .chip:hover, .chip.active, .main-nav a.active, .sb-tabs a.active, .quickbar a.on, .gl-cats button.on {
+    background: linear-gradient(135deg, rgba(242, 140, 40, .95), rgba(226, 35, 59, .9)) !important; color: #fff !important;
+    box-shadow: 0 0 0 1px rgba(255, 210, 63, .5) inset, 0 6px 18px rgba(226, 35, 59, .3) !important; border-color: transparent !important; }
+.main-nav a.active { box-shadow: inset 0 -2px 0 var(--gold), 0 6px 18px rgba(226, 35, 59, .3) !important; }
+.drawer-menu a.active { background: linear-gradient(90deg, rgba(30, 180, 230, .35), transparent); box-shadow: inset 3px 0 0 var(--azure); }
+.bet-row.won { background: linear-gradient(90deg, rgba(25, 163, 91, .18), transparent); }
+@media (prefers-reduced-motion: reduce) { .logo .w2, .lm-star, .lm-tw, .btn-gold::after { animation: none; } .lm-tw { opacity: .8; } }
 
 /* ---------------------------------------------------------------- titles & banners */
-.page-title { background: linear-gradient(180deg, #fff 30%, #FFD28A 75%, #EF7D00) !important; -webkit-background-clip: text !important; background-clip: text !important;
-    color: transparent !important; -webkit-text-fill-color: transparent !important; filter: none !important; text-shadow: none !important; letter-spacing: .5px; }
-.hero-banner { background: radial-gradient(120% 140% at 85% 20%, rgba(239, 125, 0, .45), transparent 55%), linear-gradient(135deg, #1a120a, #0b0b0b 60%, #0d1a08) !important;
-    border: 1px solid rgba(239, 125, 0, .45) !important; box-shadow: 0 20px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 210, 138, .25) !important; }
-.hero-banner .page-title { background: linear-gradient(180deg, #fff 30%, #FFD28A 75%, #EF7D00) !important; -webkit-background-clip: text !important; background-clip: text !important; }
-.hero-banner::after { opacity: .9; filter: drop-shadow(0 0 30px rgba(239, 125, 0, .45)); }
-.flag-hero { border: 1px solid rgba(239, 125, 0, .45) !important; box-shadow: 0 20px 60px rgba(0, 0, 0, .55) !important;
-    background: radial-gradient(120% 140% at 85% 20%, rgba(239, 125, 0, .4), transparent 55%), linear-gradient(135deg, #1a120a, #0b0b0b 60%, #0d1a08); }
+.page-title { background: linear-gradient(100deg, #fff 20%, #FFD23F 55%, #F28C28 75%, #E2233B) !important; -webkit-background-clip: text !important;
+    background-clip: text !important; color: transparent !important; -webkit-text-fill-color: transparent !important; filter: none !important;
+    text-shadow: none !important; letter-spacing: .5px; }
+.hero-banner { background: radial-gradient(120% 140% at 90% 10%, rgba(242, 140, 40, .45), transparent 55%),
+                           radial-gradient(100% 120% at 0% 100%, rgba(30, 180, 230, .35), transparent 55%), linear-gradient(135deg, #0b1712, #050b09) !important;
+    border: 1px solid transparent !important; background-clip: padding-box !important; box-shadow: 0 24px 70px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 210, 63, .25) !important; }
+.hero-banner .page-title { background: linear-gradient(100deg, #fff 20%, #FFD23F 55%, #F28C28) !important; -webkit-background-clip: text !important; background-clip: text !important; }
+.hero-banner::after { opacity: .9; filter: drop-shadow(0 0 30px rgba(255, 210, 63, .45)); }
+.flag-hero { border: 1px solid rgba(255, 210, 63, .3) !important; box-shadow: 0 24px 70px rgba(0, 0, 0, .55) !important;
+    background: radial-gradient(120% 140% at 90% 10%, rgba(242, 140, 40, .4), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgba(30, 180, 230, .3), transparent 55%), #070f0c; }
 .flag-hero h1 { text-shadow: 0 4px 24px rgba(0, 0, 0, .8) !important; }
 canvas.waving-flag { display: none !important; }
-.drawer { border-left: 1px solid rgba(239, 125, 0, .4) !important; border-image: none !important; }
-.site-footer::before { height: 2px !important; background: var(--flag-h) !important; }
-.pcard.back { background: repeating-linear-gradient(45deg, #9A4410 0 6px, #EF7D00 6px 12px) !important; border: 3px solid #fff; }
+.drawer { border-left: 1px solid rgba(255, 210, 63, .3) !important; border-image: none !important; }
+.site-footer::before { height: 2px !important; background: var(--aurora) !important; }
+.pcard.back { background: repeating-linear-gradient(45deg, #0e6f9a 0 6px, #1EB4E6 6px 12px) !important; border: 3px solid #fff; }
 
-/* ---------------------------------------------------------------- cards & panels: warm glass */
-.card { border-color: rgba(255, 255, 255, .1); }
-.card:hover { border-color: rgba(239, 125, 0, .25); }
-.balance-pill { border-color: rgba(239, 125, 0, .45) !important; }
+/* ---------------------------------------------------------------- glass panels with aurora edges */
+.card { border: 1px solid transparent !important;
+    background: linear-gradient(var(--panel), var(--panel)) padding-box,
+                linear-gradient(140deg, rgba(30, 180, 230, .35), rgba(255, 255, 255, .06) 35%, rgba(255, 255, 255, .04) 65%, rgba(242, 140, 40, .35)) border-box !important; }
+.card:hover { background: linear-gradient(var(--panel), var(--panel)) padding-box,
+                          linear-gradient(140deg, rgba(30, 180, 230, .6), rgba(255, 255, 255, .08) 35%, rgba(255, 255, 255, .06) 65%, rgba(226, 35, 59, .55)) border-box !important; }
+.balance-pill { border-color: rgba(255, 210, 63, .45) !important; background: rgba(255, 210, 63, .06) !important; }
 .balance-pill strong { color: #fff; }
-.text-gold { color: var(--copper-hi) !important; }
-input.input:focus, .input:focus { border-color: var(--copper) !important; box-shadow: 0 0 0 3px rgba(239, 125, 0, .2) !important; }
+.text-gold { color: var(--gold) !important; }
+input.input:focus, .input:focus { border-color: var(--azure) !important; box-shadow: 0 0 0 3px rgba(30, 180, 230, .22) !important; }
 
-/* ---------------------------------------------------------------- Airtel Money pages */
+/* ---------------------------------------------------------------- casino lobby tiles: savannah glow */
+.gl-art { box-shadow: 0 14px 34px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .18) !important; }
+.gl-art::before { background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .14) 48%, transparent 60%), repeating-linear-gradient(135deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 14px) !important; }
+.gl-tile:hover .gl-art { border-color: var(--gold) !important; box-shadow: 0 20px 46px rgba(0, 0, 0, .6), 0 0 0 1px var(--gold), 0 0 32px rgba(255, 210, 63, .25) !important; }
+.gl-badge { background: var(--gold) !important; color: #1a0700 !important; } .gl-badge.live { background: var(--crimson) !important; color: #fff !important; }
+.gl-badge.hot { background: linear-gradient(135deg, #F28C28, #E2233B) !important; color: #fff !important; }
+.gl-sub b { color: var(--gold) !important; }
+
+/* ---------------------------------------------------------------- payments */
 .pay-card { padding: 28px; }
-.airtel-badge { display: flex; justify-content: center; align-items: baseline; gap: 4px; margin-bottom: 6px; }
-.airtel-mark { font-weight: 900; font-size: 26px; color: #fff; background: #E40000; padding: 2px 12px 4px; border-radius: 10px; letter-spacing: -.5px; }
-.airtel-badge b { font-size: 18px; color: #fff; font-weight: 800; }
+.pay-flag { text-align: center; font-weight: 900; letter-spacing: .5px; color: var(--muted); margin-bottom: 4px; }
 .pay-phone { font-size: 54px; text-align: center; margin: 6px 0; }
-.form-error { padding: 10px 12px; border-radius: 10px; background: rgba(222, 32, 16, .15); border: 1px solid rgba(222, 32, 16, .5); margin-bottom: 12px; font-size: 14px; }
+.form-error { padding: 10px 12px; border-radius: 10px; background: rgba(226, 35, 59, .15); border: 1px solid rgba(226, 35, 59, .5); margin-bottom: 12px; font-size: 14px; }
+.pm-list { display: grid; gap: 8px; margin: 14px 0 6px; }
+.pm { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; cursor: pointer; border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(255, 255, 255, .04); transition: border-color .15s, background .15s; }
+.pm input { accent-color: var(--emerald); width: 18px; height: 18px; }
+.pm:has(input:checked) { border-color: var(--emerald); background: rgba(25, 163, 91, .12); box-shadow: 0 0 0 1px var(--emerald) inset; }
+.pm.off { opacity: .45; cursor: not-allowed; }
+.pm-logo { flex: none; display: grid; place-items: center; min-width: 74px; height: 34px; padding: 0 10px; border-radius: 10px; font-weight: 900; font-size: 13px; letter-spacing: .5px; }
+.pm-mpesa { background: #fff; color: #43B02A; border: 2px solid #43B02A; }
+.pm-airtel { background: #E40000; color: #fff; font-size: 16px; text-transform: lowercase; }
+.pm-manual { background: rgba(255, 255, 255, .12); color: #fff; }
+.pm-text { display: grid; gap: 2px; } .pm-text small { color: var(--muted); font-size: 12px; }
 
-/* ---------------------------------------------------------------- Aviator & misc leftovers from the flag era */
-.progress > div { background: linear-gradient(90deg, #9A4410, #EF7D00 60%, #FFD28A) !important; box-shadow: 0 0 12px rgba(239, 125, 0, .7) !important; }
-.waiting-orb { box-shadow: 0 0 40px rgba(239, 125, 0, .6), 0 0 90px rgba(239, 125, 0, .25) !important; border: 2px solid rgba(255, 210, 138, .8) !important; }
-.waiting-orb::after { border-color: #EF7D00 !important; border-top-color: transparent !important; }
-.card.kpi.hero, .kpi.hero { background: var(--beads) top / 100% 3px no-repeat, linear-gradient(135deg, rgba(239, 125, 0, .35), rgba(20, 20, 20, .8)) !important; border-color: rgba(239, 125, 0, .45) !important; }
+/* ---------------------------------------------------------------- Aviator & misc */
+.progress > div { background: var(--aurora) !important; box-shadow: 0 0 12px rgba(255, 210, 63, .6) !important; }
+.waiting-orb { box-shadow: 0 0 40px rgba(242, 140, 40, .55), 0 0 90px rgba(30, 180, 230, .3) !important; border: 2px solid rgba(255, 210, 63, .8) !important; }
+.waiting-orb::after { border-color: var(--azure) !important; border-top-color: transparent !important; }
+.card.kpi.hero, .kpi.hero { background: var(--aurora) top / 100% 3px no-repeat, linear-gradient(135deg, rgba(242, 140, 40, .3), rgba(30, 180, 230, .18)) !important; }
 .game-card { border: 1px solid rgba(255, 255, 255, .18) !important; }
+.fs-days a.on { background: linear-gradient(135deg, rgba(242, 140, 40, .92), rgba(226, 35, 59, .88)) !important; border-color: rgba(255, 210, 63, .7) !important; }
+.fs-days a em { background: var(--gold) !important; color: #1a0700 !important; }
+.pm-mixx { background: #1B1F6B; color: #FFD23F; }
+
+/* casino lobby hero */
+.gl-hero { position: relative; padding: clamp(18px, 3vw, 32px); border-radius: 26px; overflow: hidden; margin-top: 4px !important;
+    background: radial-gradient(90% 140% at 100% 0%, rgba(242, 140, 40, .35), transparent 60%),
+                radial-gradient(80% 140% at 0% 100%, rgba(30, 180, 230, .28), transparent 60%), rgba(5, 11, 9, .55);
+    border: 1px solid rgba(255, 210, 63, .22); box-shadow: 0 24px 70px rgba(0, 0, 0, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.gl-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--aurora); opacity: .9; }
+.gl-hello { display: inline-block; margin-bottom: 6px; padding: 5px 12px; border-radius: 99px; font-weight: 900; font-size: 13px; letter-spacing: .4px;
+    background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); }
+.gl-search { background: rgba(0, 0, 0, .45) !important; border-color: rgba(255, 210, 63, .35) !important; }

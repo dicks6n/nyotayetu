@@ -3,12 +3,13 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from core import countries
 from wallet.services import get_wallet
 
 from . import live, markets, services
@@ -68,8 +69,10 @@ def match_list(request):
     if q:
         matches = matches.filter(Q(home_team__icontains=q) | Q(away_team__icontains=q) | Q(league__name__icontains=q)
                                  | Q(league__country__icontains=q))
+    home = countries.for_request(request).league_country       # the viewer's own football comes first
     if not virtual:
-        matches = matches.order_by("league__priority", "league__country", "league__name", "kickoff")
+        matches = (matches.annotate(home_first=Case(When(league__country=home, then=0), default=1, output_field=IntegerField()))
+                   .order_by("home_first", "league__priority", "league__country", "league__name", "kickoff"))
 
     labels = {today - timedelta(days=1): "Yesterday", today: "Today", today + timedelta(days=1): "Tomorrow"}
     days = [{"date": d, "label": labels.get(d, d.strftime("%a")), "sub": d.strftime("%d.%m"),
@@ -82,11 +85,13 @@ def match_list(request):
     }
     leagues = (League.objects.annotate(n=Count("matches", filter=Q(matches__kickoff__gte=start, matches__kickoff__lt=end)
                                                 & ~Q(matches__source=Match.Source.VIRTUAL)))
-               .filter(n__gt=0).order_by("priority", "country", "name"))
+               .filter(n__gt=0)
+               .annotate(home_first=Case(When(country=home, then=0), default=1, output_field=IntegerField()))
+               .order_by("home_first", "priority", "country", "name"))
     return render(request, "sports/match_list.html", {
         "matches": list(matches[:400]), "status": status, "statuses": STATUSES, "status_counts": status_counts,
         "day": day, "days": days, "today": today, "virtual": virtual, "leagues": leagues,
-        "top_leagues": [lg for lg in leagues if lg.priority <= 12], "league_id": league_id, "q": q,
+        "top_leagues": [lg for lg in leagues if lg.priority <= 12 or lg.country == home], "league_id": league_id, "q": q,
         "counts": _counts(),
     })
 

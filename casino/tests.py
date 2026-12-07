@@ -6,7 +6,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from wallet import services as wallet
 from wallet.models import Transaction
@@ -22,6 +22,7 @@ def card(rank_index, suit=0):
     return suit * 13 + rank_index
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class MathTests(TestCase):
     def test_fair_floats_are_deterministic(self):
         a = fair.floats("s", "c", 7, 20)
@@ -77,6 +78,7 @@ class MathTests(TestCase):
         assert games.bj_is_blackjack([card(0), card(10)])
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class ServiceTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("gambler", password="x")
@@ -181,6 +183,7 @@ class ServiceTests(TestCase):
         assert 0.9 < rtp < 1.03, rtp
 
 
+@override_settings(DEFAULT_COUNTRY="ZM")   # these tests use kwacha amounts
 class ArcadeTests(TestCase):
     SAMPLE = {"limbo": {"target": "2"}, "coin-flip": {"side": "heads"}, "rock-paper-scissors": {"hand": "rock"},
               "lucky-number": {"number": 7}, "mystery-box": {"risk": "high", "box": "2"},

@@ -34,7 +34,7 @@
         <div class="container">
             <a href="{% url 'core:home' %}" class="logo" aria-label="{{ SITE_NAME }} home">
                 {% include "_logo_mark.html" %}
-                <span><span class="w1">NYENYEZI</span> <span class="w2">BET</span></span>
+                <span><span class="w1">NYOTA</span> <span class="w2">YETU</span></span>
             </a>
             <nav class="main-nav" aria-label="Main">
                 <a href="{% url 'core:home' %}" class="{% if url == 'core:home' or url == 'aviator:play' %}active{% endif %}"><i>✈️</i>Aviator</a>
@@ -52,6 +52,13 @@
                         <strong id="balanceAmount" data-balance="{{ balance }}">{{ balance|floatformat:2|intcomma }}</strong>
                     </a>
                 {% else %}
+                    <details class="cc-pick">
+                        <summary aria-label="Choose your country">{{ C.flag }} <b>{{ C.code }}</b></summary>
+                        <form method="post" action="{% url 'core:set_country' %}" class="cc-menu">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            {% for k in COUNTRIES %}<button name="country" value="{{ k.code }}" class="{% if k.code == C.code %}on{% endif %}">{{ k.flag }} {{ k.name }}<small>{{ k.currency }} · {{ k.methods.0.name }}</small></button>{% endfor %}
+                        </form>
+                    </details>
                     <a href="{% url 'accounts:login' %}" class="btn btn-ghost btn-sm login-link">Log in</a>
                     <a href="{% url 'accounts:register' %}" class="btn btn-gold btn-sm">Join</a>
                 {% endif %}

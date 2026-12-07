@@ -4,12 +4,19 @@ Catalogue of common football competitions.
 `api_id` is API-Football's league id (check them in your API-Football dashboard; the feed only
 imports leagues listed here unless FOOTBALL_LEAGUES=all). Entries with `api_id: None` are matched by
 country instead, so every competition from that country is imported (used for Zambia, whose ids you
-don't need to look up). `priority` orders the list like Flashscore's pinned leagues — Zambia first,
+don't need to look up; Tanzania too). `priority` orders the list like Flashscore's pinned leagues — the viewer's
+own country first (Kenya, Tanzania or Zambia),
 then the big European competitions. `teams` are used only by the demo seeder for local development.
 """
 
 LEAGUES = [
-    # --- Zambia & Africa
+    # --- Kenya, Tanzania, Zambia & Africa (each player's own league is pinned first)
+    {"api_id": 276, "country": "Kenya", "flag": "🇰🇪", "name": "Premier League", "priority": 1,
+     "teams": ["Gor Mahia", "AFC Leopards", "Tusker", "Kakamega Homeboyz", "Shabana", "Police FC", "Bandari",
+               "KCB", "Ulinzi Stars", "Kariobangi Sharks", "Nairobi City Stars", "Posta Rangers"]},
+    {"api_id": None, "country": "Tanzania", "flag": "🇹🇿", "name": "NBC Premier League", "priority": 1,
+     "teams": ["Simba SC", "Young Africans", "Azam", "Singida Black Stars", "Coastal Union", "Namungo",
+               "Tanzania Prisons", "Kagera Sugar", "Mtibwa Sugar", "KMC", "JKT Tanzania", "Fountain Gate"]},
     {"api_id": None, "country": "Zambia", "flag": "🇿🇲", "name": "Super League", "priority": 1,
      "teams": ["ZESCO United", "Power Dynamos", "Nkana", "Zanaco", "Green Buffaloes", "Red Arrows", "Forest Rangers",
                "Napsa Stars", "Kabwe Warriors", "Nkwazi", "Mufulira Wanderers", "Prison Leopards"]},
@@ -17,7 +24,7 @@ LEAGUES = [
      "teams": ["Al Ahly", "Wydad Casablanca", "Mamelodi Sundowns", "Esperance Tunis", "Simba SC", "Young Africans",
                "TP Mazembe", "Zamalek"]},
     {"api_id": 6, "country": "Africa", "flag": "🌍", "name": "Africa Cup of Nations", "priority": 21,
-     "teams": ["Zambia", "Nigeria", "Senegal", "Morocco", "Egypt", "Ivory Coast", "Ghana", "Cameroon"]},
+     "teams": ["Kenya", "Tanzania", "Zambia", "Nigeria", "Senegal", "Morocco", "Egypt", "Ivory Coast"]},
     {"api_id": 233, "country": "Egypt", "flag": "🇪🇬", "name": "Premier League", "priority": 40,
      "teams": ["Al Ahly", "Zamalek", "Pyramids", "Al Masry", "Ismaily", "Future FC"]},
     {"api_id": 288, "country": "South Africa", "flag": "🇿🇦", "name": "Premiership", "priority": 41,

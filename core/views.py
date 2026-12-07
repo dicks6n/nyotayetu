@@ -3,7 +3,9 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Max, Sum
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from aviator.models import AviatorBet
@@ -53,3 +55,18 @@ def help_page(request):
         "aviator": settings.AVIATOR, "min_withdrawal": countries.for_request(request).money(settings.MIN_WITHDRAWAL).normalize(),
         "rtp": 100 - settings.AVIATOR["HOUSE_EDGE_PERCENT"],
     })
+
+
+@require_POST
+def set_country(request):
+    """Visitors choose Kenya, Tanzania or Zambia (currency, payment methods, home league). A player's own
+    account keeps the country it was opened in, because their wallet is in that currency."""
+    code = request.POST.get("country", "")
+    nxt = request.POST.get("next") or "/"
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        nxt = "/"
+    resp = redirect(nxt)
+    if code in countries.COUNTRIES and not request.user.is_authenticated:
+        request.session["country"] = code
+        resp.set_cookie("country", code, max_age=365 * 24 * 3600, samesite="Lax")
+    return resp

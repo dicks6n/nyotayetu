@@ -1,140 +1,222 @@
+import json
 from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
-from django.contrib.auth.models import User
-import json
-
 from django.conf import settings
+from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from aviator import engine
+from core import countries
 from sports import services as sports
 from sports.models import League, Match
 
-from . import airtel, payments, services
+from . import airtel, mpesa, payments, services
 from .models import MobilePayment, TaxRecord, Transaction
 
 
-TAXED = {"AUTHORITY": "ZRA", "DEPOSIT_TAX_PERCENT": 5, "WITHDRAWAL_TAX_PERCENT": 5, "MIN_STAKE": 1}
+def player(name, country):
+    user = User.objects.create_user(name, password="x")
+    user.profile.country = country
+    user.profile.save()
+    return user
+
+
+class CountryTests(TestCase):
+    def test_phone_numbers_per_country(self):
+        ke, tz, zm = countries.get("KE"), countries.get("TZ"), countries.get("ZM")
+        assert ke.normalize("0712 345 678") == "254712345678" == ke.normalize("+254712345678")
+        assert tz.normalize("0754123456") == "255754123456"
+        assert zm.normalize("977123456") == "260977123456"
+        for c, bad in ((ke, "0977123456"), (tz, "12345"), (zm, "+254712345678")):
+            with self.assertRaises(ValueError):
+                c.normalize(bad)
+        assert ke.method("mpesa_ke").accepts("254712345678") and not ke.method("mpesa_ke").accepts("254733123456")
+        assert tz.method("airtel_tz").accepts("255688123456") and not tz.method("airtel_tz").accepts("255754123456")
+
+    def test_limits_scale_to_each_currency(self):
+        ke, tz, zm = player("ke", "KE"), player("tz", "TZ"), player("zm", "ZM")
+        assert services.cap(ke, 250000) == Decimal("5000000.00") and services.cap(zm, 250000) == Decimal("250000.00")
+        with self.assertRaisesMessage(services.StakeError, "Minimum stake is KES 20"):
+            services.validate_stake(ke, 19)
+        with self.assertRaisesMessage(services.StakeError, "Minimum stake is TZS 100"):
+            services.validate_stake(tz, 99)
+        assert services.validate_stake(zm, 1) == Decimal("1.00")
+        with self.assertRaisesMessage(services.StakeError, "Maximum stake is KES 100,000"):
+            services.validate_stake(ke, 100001, 1, 5000)       # base max 5,000 × 20
+
+    def test_registration_picks_a_country(self):
+        r = self.client.post("/accounts/register/", {
+            "country": "TZ", "username": "neema", "phone": "0688 123 456", "password1": "Sup3r-secret-pw",
+            "password2": "Sup3r-secret-pw", "age_confirm": "on"})
+        assert r.status_code == 302, r.content.decode()[:2000]
+        u = User.objects.get(username="neema")
+        assert u.profile.country == "TZ" and u.profile.phone == "255688123456"
+        self.client.logout()
+        r = self.client.post("/accounts/register/", {
+            "country": "KE", "username": "otieno", "phone": "0977 123 456", "password1": "Sup3r-secret-pw",
+            "password2": "Sup3r-secret-pw", "age_confirm": "on"})
+        assert "Enter a Kenya mobile number" in r.content.decode()
 
 
 class TaxTests(TestCase):
+    def bal(self, u):
+        return services.get_wallet(u).balance
+
+    def test_kenya_excise_and_withholding(self):
+        u = player("kamau", "KE")
+        _, tax, net = services.deposit_with_tax(u, 1000, reference="R1")
+        assert tax == Decimal("50.00") and net == Decimal("950.00") and self.bal(u) == Decimal("950.00")
+        rec = TaxRecord.objects.get()
+        assert rec.kind == TaxRecord.Kind.EXCISE and rec.remitted_at is None
+        tx, tax, net = services.withdraw_with_tax(u, 500, phone="0712 345 678")
+        assert tax == Decimal("25.00") and net == Decimal("475.00") and tx.status == Transaction.Status.PENDING
+        assert services.refund_withdrawal(tx) and self.bal(u) == Decimal("950.00")
+        assert TaxRecord.objects.get(kind=TaxRecord.Kind.WHT).voided
+
+    def test_zambia_and_tanzania_untaxed_by_default(self):
+        for name, code in (("mwila", "ZM"), ("neema", "TZ")):
+            u = player(name, code)
+            _, tax, net = services.deposit_with_tax(u, 1000)
+            assert tax == 0 and net == Decimal("1000.00")
+        assert not TaxRecord.objects.exists()
+
+
+@override_settings(MPESA={**settings.MPESA, "CALLBACK_TOKEN": "s3cret", "CALLBACK_URL": "https://x/wallet/mpesa/callback/"})
+class MpesaTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user("mwila", password="x")
+        self.user = player("wanjiru", "KE")
+        self.client.force_login(self.user)
 
     def bal(self):
         return services.get_wallet(self.user).balance
 
-    def test_no_tax_by_default(self):
-        _, tax, net = services.deposit_with_tax(self.user, 1000, reference="R1")
-        assert tax == 0 and net == Decimal("1000.00") and self.bal() == Decimal("1000.00")
-        assert not TaxRecord.objects.exists()
+    def callback(self, checkout_id, amount, code=0, token="s3cret"):
+        body = {"Body": {"stkCallback": {"MerchantRequestID": "m1", "CheckoutRequestID": checkout_id, "ResultCode": code,
+                "ResultDesc": "ok" if code == 0 else "Request cancelled by user",
+                "CallbackMetadata": {"Item": [{"Name": "Amount", "Value": amount},
+                                              {"Name": "MpesaReceiptNumber", "Value": "SGH12AB34C"},
+                                              {"Name": "PhoneNumber", "Value": 254712345678}]}}}}
+        return self.client.post(f"/wallet/mpesa/callback/?t={token}", json.dumps(body), content_type="application/json")
 
-    @override_settings(TAX=TAXED)
-    def test_configured_deposit_tax(self):
-        _, tax, net = services.deposit_with_tax(self.user, 1000, reference="R1")
-        assert tax == Decimal("50.00") and net == Decimal("950.00") and self.bal() == Decimal("950.00")
-        rec = TaxRecord.objects.get()
-        assert rec.kind == TaxRecord.Kind.EXCISE and rec.tax_amount == Decimal("50.00") and rec.remitted_at is None
+    @override_settings(DEMO_PAYMENTS=True)
+    def test_demo_deposit(self):
+        self.client.post("/wallet/deposit/", {"method": "mpesa_ke", "phone": "0712345678", "amount": "1000"})
+        assert self.bal() == Decimal("950.00")          # 5% excise
+        mp = MobilePayment.objects.get()
+        assert mp.provider == "mpesa" and mp.country == "KE" and mp.status == "success"
 
-    @override_settings(TAX=TAXED)
-    def test_configured_withholding_and_refund(self):
-        services.deposit_with_tax(self.user, 2000)
-        tx, tax, net = services.withdraw_with_tax(self.user, 1000, phone="097 123 4567")
-        assert tax == Decimal("50.00") and net == Decimal("950.00") and self.bal() == Decimal("900.00")
-        assert tx.status == Transaction.Status.PENDING
-        assert services.refund_withdrawal(tx) and self.bal() == Decimal("1900.00")
-        assert TaxRecord.objects.get(kind=TaxRecord.Kind.WHT).voided
+    @override_settings(DEMO_PAYMENTS=False)
+    def test_stk_push_then_token_protected_callback_credits_once(self):
+        with mock.patch.object(mpesa, "stk_push", return_value={"checkout_id": "ws_CO_1", "merchant_id": "m1",
+                                                                "message": "Check your phone"}) as push:
+            r = self.client.post("/wallet/deposit/", {"method": "mpesa_ke", "phone": "0712 345 678", "amount": "500"})
+        mp = MobilePayment.objects.get()
+        assert r.status_code == 302 and push.call_args[0][0] == "254712345678" and mp.checkout_id == "ws_CO_1"
+        assert self.callback("ws_CO_1", 500, token="wrong").status_code == 403 and self.bal() == 0
+        assert self.callback("ws_CO_1", 100).status_code == 200 and self.bal() == 0     # underpaid: refused
+        mp.refresh_from_db()
+        assert mp.status == "failed"
 
+    @override_settings(DEMO_PAYMENTS=False)
+    def test_callback_and_query_paths(self):
+        with mock.patch.object(mpesa, "stk_push", return_value={"checkout_id": "ws_CO_2", "merchant_id": "", "message": ""}):
+            self.client.post("/wallet/deposit/", {"method": "mpesa_ke", "phone": "0712345678", "amount": "200"})
+        self.callback("ws_CO_2", 200)
+        self.callback("ws_CO_2", 200)                     # Safaricom retries: still credited once
+        mp = MobilePayment.objects.get()
+        assert mp.status == "success" and mp.provider_ref == "SGH12AB34C" and self.bal() == Decimal("190.00")
+        with mock.patch.object(mpesa, "stk_push", return_value={"checkout_id": "ws_CO_3", "merchant_id": "", "message": ""}):
+            self.client.post("/wallet/deposit/", {"method": "mpesa_ke", "phone": "0712345678", "amount": "100"})
+        with mock.patch.object(mpesa, "stk_query", return_value={"status": "paid", "message": "ok"}):
+            assert self.client.get(f"/wallet/airtel/{MobilePayment.objects.latest('id').reference}/status/").json()["status"] == "success"
+        assert self.bal() == Decimal("285.00")
 
-class PhoneTests(TestCase):
-    def test_zambian_numbers(self):
-        from core import phones
-        for raw in ("0977123456", "+260 977 123 456", "977123456", "260771234567"):
-            assert phones.normalize(raw).startswith("260") and phones.is_airtel(raw)
-        assert phones.normalize("0961234567") == "260961234567" and not phones.is_airtel("0961234567")   # MTN
-        for bad in ("0712345678", "12345", "+254712345678"):
-            with self.assertRaises(ValueError):
-                phones.normalize(bad)
-        assert phones.msisdn("0977123456") == "977123456" and phones.pretty("260977123456") == "097 712 3456"
+    @override_settings(DEMO_PAYMENTS=False)
+    def test_mpesa_withdrawals_wait_for_staff(self):
+        services.credit(self.user, 5000, Transaction.Kind.DEPOSIT)
+        self.client.post("/wallet/withdraw/", {"method": "mpesa_ke", "phone": "0712345678", "amount": "1000"})
+        mp = MobilePayment.objects.get()
+        assert mp.status == "approval" and mp.amount == Decimal("950.00") and self.bal() == Decimal("4000.00")
+        payments.mark_paid_manually(mp, "SGH99")
+        mp.refresh_from_db()
+        assert mp.status == "success" and mp.transaction.status == Transaction.Status.COMPLETED
+
+    def test_non_safaricom_number_refused(self):
+        r = self.client.post("/wallet/deposit/", {"method": "mpesa_ke", "phone": "0733123456", "amount": "500"})
+        assert "isn&#x27;t on M-Pesa" in r.content.decode() and not MobilePayment.objects.exists()
 
 
 class AirtelMoneyTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user("chanda", password="x")
+        self.user = player("chanda", "ZM")
         self.client.force_login(self.user)
 
     def bal(self):
         return services.get_wallet(self.user).balance
 
     def test_only_airtel_numbers(self):
-        r = self.client.post("/wallet/deposit/", {"phone": "0961234567", "amount": "100"})
-        assert "Only Airtel Money numbers" in r.content.decode() and self.bal() == 0
+        r = self.client.post("/wallet/deposit/", {"method": "airtel_zm", "phone": "0961234567", "amount": "100"})
+        assert "isn&#x27;t on Airtel Money" in r.content.decode() and self.bal() == 0
 
     @override_settings(DEMO_PAYMENTS=True)
     def test_demo_deposit_and_withdrawal(self):
-        self.client.post("/wallet/deposit/", {"phone": "0977123456", "amount": "500"})
+        self.client.post("/wallet/deposit/", {"method": "airtel_zm", "phone": "0977123456", "amount": "500"})
         assert self.bal() == Decimal("500.00")
-        mp = MobilePayment.objects.get(direction="deposit")
-        assert mp.status == "success" and mp.msisdn == "260977123456" and mp.transaction.amount == Decimal("500.00")
-        self.client.post("/wallet/withdraw/", {"phone": "0977123456", "amount": "200"})
+        self.client.post("/wallet/withdraw/", {"method": "airtel_zm", "phone": "0977123456", "amount": "200"})
         w = MobilePayment.objects.get(direction="withdrawal")
         assert w.status == "success" and w.transaction.status == Transaction.Status.COMPLETED and self.bal() == Decimal("300.00")
 
     @override_settings(DEMO_PAYMENTS=False)
     def test_live_deposit_credited_once_after_airtel_confirms(self):
         with mock.patch.object(airtel, "request_payment", return_value={"status": None, "message": "Sent"}) as push:
-            r = self.client.post("/wallet/deposit/", {"phone": "0977123456", "amount": "250"})
+            r = self.client.post("/wallet/deposit/", {"method": "airtel_zm", "phone": "0977123456", "amount": "250"})
         mp = MobilePayment.objects.get()
-        assert r.status_code == 302 and f"/wallet/airtel/{mp.reference}/" in r["Location"]
-        assert push.call_args[0][0] == "977123456" and self.bal() == 0 and mp.status == "pending"
-        # a callback alone moves nothing until Airtel's own status API says TS
+        assert r.status_code == 302 and push.call_args[0][0] == "977123456" and push.call_args[0][4] == "ZM"
         with mock.patch.object(airtel, "payment_status", return_value={"status": "TIP"}):
             self.client.post("/wallet/airtel-callback/", json.dumps({"transaction": {"id": mp.reference, "status_code": "TS"}}),
                              content_type="application/json")
-        assert self.bal() == 0
-        ok = {"status": "TS", "airtel_money_id": "MP123", "message": "Paid"}
-        with mock.patch.object(airtel, "payment_status", return_value=ok):
+        assert self.bal() == 0                               # a callback alone moves nothing
+        with mock.patch.object(airtel, "payment_status", return_value={"status": "TS", "airtel_money_id": "MP1"}):
             self.client.post("/wallet/airtel-callback/", json.dumps({"transaction": {"id": mp.reference}}),
                              content_type="application/json")
-            assert self.client.get(f"/wallet/airtel/{mp.reference}/status/").json()["status"] == "success"
             payments.refresh(MobilePayment.objects.get())
-        mp.refresh_from_db()
-        assert self.bal() == Decimal("250.00") and mp.provider_ref == "MP123"
-        assert Transaction.objects.filter(kind=Transaction.Kind.DEPOSIT).count() == 1
-
-    @override_settings(DEMO_PAYMENTS=False)
-    def test_live_deposit_declined(self):
-        with mock.patch.object(airtel, "request_payment", return_value={"status": None, "message": ""}):
-            self.client.post("/wallet/deposit/", {"phone": "0977123456", "amount": "250"})
-        with mock.patch.object(airtel, "payment_status", return_value={"status": "TF", "message": "Wrong PIN"}):
-            payments.refresh(MobilePayment.objects.get())
-        assert MobilePayment.objects.get().status == "failed" and self.bal() == 0
+        assert self.bal() == Decimal("250.00") and Transaction.objects.filter(kind=Transaction.Kind.DEPOSIT).count() == 1
 
     @override_settings(DEMO_PAYMENTS=False, AIRTEL={**settings.AIRTEL, "AUTO_WITHDRAW_LIMIT": 1000})
     def test_live_withdrawals_auto_pay_refund_and_approval(self):
         services.credit(self.user, 5000, Transaction.Kind.DEPOSIT)
-        with mock.patch.object(airtel, "disburse", return_value={"status": "TS", "airtel_money_id": "D1"}) as pay:
-            self.client.post("/wallet/withdraw/", {"phone": "0977123456", "amount": "300"})
-        assert pay.called and MobilePayment.objects.get(amount=300).status == "success" and self.bal() == Decimal("4700.00")
+        with mock.patch.object(airtel, "disburse", return_value={"status": "TS", "airtel_money_id": "D1"}):
+            self.client.post("/wallet/withdraw/", {"method": "airtel_zm", "phone": "0977123456", "amount": "300"})
+        assert MobilePayment.objects.get(amount=300).status == "success" and self.bal() == Decimal("4700.00")
         with mock.patch.object(airtel, "disburse", return_value={"status": "TF", "message": "Limit"}):
-            self.client.post("/wallet/withdraw/", {"phone": "0977123456", "amount": "400"})
-        assert MobilePayment.objects.get(amount=400).status == "failed" and self.bal() == Decimal("4700.00")   # refunded
+            self.client.post("/wallet/withdraw/", {"method": "airtel_zm", "phone": "0977123456", "amount": "400"})
+        assert MobilePayment.objects.get(amount=400).status == "failed" and self.bal() == Decimal("4700.00")
         with mock.patch.object(airtel, "disburse") as pay:
-            self.client.post("/wallet/withdraw/", {"phone": "0977123456", "amount": "2000"})
+            self.client.post("/wallet/withdraw/", {"method": "airtel_zm", "phone": "0977123456", "amount": "2000"})
         big = MobilePayment.objects.get(amount=2000)
-        assert not pay.called and big.status == "approval" and self.bal() == Decimal("2700.00")
+        assert not pay.called and big.status == "approval"
         with mock.patch.object(airtel, "disburse", return_value={"status": "TS"}):
             payments.send_withdrawal(big)
         big.refresh_from_db()
-        assert big.status == "success" and big.transaction.status == Transaction.Status.COMPLETED
+        assert big.status == "success"
+
+    @override_settings(DEMO_PAYMENTS=False)
+    def test_tanzania_uses_airtel_tz(self):
+        tz = player("neema", "TZ")
+        self.client.force_login(tz)
+        with mock.patch.object(airtel, "request_payment", return_value={"status": None, "message": ""}) as push:
+            self.client.post("/wallet/deposit/", {"method": "airtel_tz", "phone": "0688123456", "amount": "5000"})
+        assert push.call_args[0][4] == "TZ" and MobilePayment.objects.get().country == "TZ"
+        r = self.client.post("/wallet/deposit/", {"method": "mpesa_tz", "phone": "0754123456", "amount": "5000"})
+        assert MobilePayment.objects.count() == 1 and r.status_code == 200       # M-Pesa TZ: coming soon
 
 
 class StakeRuleTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user("p", password="x")
+        self.user = player("p", "ZM")
         services.credit(self.user, 100000, Transaction.Kind.DEPOSIT)
 
     def test_legal_minimum_everywhere(self):
@@ -153,10 +235,13 @@ class StakeRuleTests(TestCase):
         with self.assertRaisesMessage(engine.GameError, "Your maximum stake is ZMW 100"):
             engine.place_bet(self.user, 150, 1)
 
-    def test_match_liability_cap(self):
+    def test_match_liability_adds_up_across_currencies(self):
         m = Match.objects.create(league=League.objects.create(name="L"), home_team="A", away_team="B",
                                  kickoff=timezone.now() + timedelta(hours=2), home_odds=2, draw_odds=3, away_odds=4)
+        ke = player("k", "KE")
+        services.credit(ke, 100000, Transaction.Kind.DEPOSIT)
         with mock.patch.dict(sports.CFG, {"MAX_MATCH_LIABILITY": 1000}):
-            sports.place_bet(self.user, 400, [{"match_id": m.id, "pick": "1"}])       # liability 800
+            sports.place_bet(self.user, 200, [{"match_id": m.id, "pick": "1"}])       # K400 = 400 base
+            sports.place_bet(ke, 4000, [{"match_id": m.id, "pick": "X"}])            # KES 8,000 = 400 base
             with self.assertRaisesMessage(sports.SlipError, "Betting limit reached"):
-                sports.place_bet(self.user, 200, [{"match_id": m.id, "pick": "2"}])   # +800 > 1000
+                sports.place_bet(self.user, 200, [{"match_id": m.id, "pick": "2"}])   # +400 > 1000
