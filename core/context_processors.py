@@ -43,6 +43,8 @@ def site(request):
         "LIVE_COUNT": _live_count(),
     }
     if request.user.is_authenticated:
+        from wallet.payments import reconcile_user
         from wallet.services import get_wallet
+        reconcile_user(request.user)
         ctx["balance"] = get_wallet(request.user).balance
     return ctx

@@ -292,3 +292,23 @@ class LiveModeTests(TestCase):
         call_command("clear_demo_money", "--apply", stdout=open("/dev/null", "w"))
         self.assertEqual(services.get_wallet(self.user).balance, 0)
         self.assertTrue(Transaction.objects.filter(user=self.user, kind=Transaction.Kind.ADJUSTMENT).exists())
+
+
+@override_settings(DEMO_PAYMENTS=False)
+class ReconcileOnPageLoadTests(TestCase):
+    """A paid M-Pesa deposit whose callback never arrived is credited the next time the player opens a page."""
+
+    def test_pending_deposit_credited_on_page_load(self):
+        from django.core.cache import cache
+        cache.clear()
+        user = player("otieno", "KE")
+        self.client.force_login(user)
+        mp = MobilePayment.objects.create(user=user, direction=MobilePayment.Direction.DEPOSIT, provider="mpesa",
+                                          country="KE", method="mpesa_ke", msisdn="254712345678",
+                                          amount=Decimal("100"), reference="DEPTEST1", checkout_id="ws_CO_1")
+        with mock.patch("wallet.mpesa.stk_query", return_value={"status": "paid", "message": "ok"}):
+            self.client.get("/wallet/transactions/")
+            self.client.get("/wallet/transactions/")          # throttled: no second credit
+        mp.refresh_from_db()
+        self.assertEqual(mp.status, MobilePayment.Status.SUCCESS)
+        self.assertEqual(services.get_wallet(user).balance, Decimal("95.00"))   # 5% Kenyan excise
