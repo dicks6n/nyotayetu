@@ -254,5 +254,23 @@ def _finish_withdrawal(pk, ok, provider_ref, message):
     return mp
 
 
+def reconcile_user(user):
+    """Re-check this player's recent pending deposits (at most every 20s per player). Runs on page loads, so a
+    paid deposit is credited even if Safaricom's callback never arrives and no cron job is running."""
+    from datetime import timedelta
+
+    from django.core.cache import cache
+    from django.utils import timezone
+    if settings.DEMO_PAYMENTS or not cache.add(f"recon:{user.pk}", 1, 20):
+        return
+    pending = MobilePayment.objects.filter(user=user, direction=MobilePayment.Direction.DEPOSIT, status=S.PENDING,
+                                           created_at__gte=timezone.now() - timedelta(days=3))
+    for mp in pending[:5]:
+        try:
+            refresh_deposit(mp)
+        except Exception:                               # never break a page because a network check failed
+            log.exception("Reconcile failed for %s", mp.reference)
+
+
 def refresh(mp: MobilePayment) -> MobilePayment:
     return refresh_deposit(mp) if mp.direction == MobilePayment.Direction.DEPOSIT else refresh_withdrawal(mp)

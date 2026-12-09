@@ -1,4 +1,5 @@
 import json
+import logging
 
 from django.conf import settings
 from django.contrib import messages
@@ -14,6 +15,8 @@ from core import countries
 from . import mpesa, payments, services
 from .forms import DepositForm, WithdrawForm
 from .models import MobilePayment, Transaction
+
+log = logging.getLogger(__name__)
 
 
 def _initial_phone(user):
@@ -113,12 +116,14 @@ def mpesa_callback(request):
     """Safaricom's STK result. Refused unless it carries our secret token, so nobody can fake a 'paid' message."""
     token = mpesa.cfg()["CALLBACK_TOKEN"]
     if not token or request.GET.get("t") != token:
+        log.warning("M-Pesa callback rejected: %s", "MPESA_CALLBACK_TOKEN not set" if not token else "wrong token")
         return JsonResponse({"ResultCode": 1, "ResultDesc": "Rejected"}, status=403)
     try:
         payload = json.loads(request.body or b"{}")
     except ValueError:
         return JsonResponse({"ResultCode": 1, "ResultDesc": "Bad request"}, status=400)
-    payments.mpesa_callback(payload)
+    mp = payments.mpesa_callback(payload)
+    log.warning("M-Pesa callback for %s: %s", getattr(mp, "reference", "unknown payment"), getattr(mp, "status", "-"))
     return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 
 
